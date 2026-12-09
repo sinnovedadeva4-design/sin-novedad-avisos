@@ -475,6 +475,10 @@ html[data-mes="simple"] .day.mine{box-shadow:inset 0 0 0 2px var(--mine)}html[da
 .ec-f{display:flex;flex-direction:column;align-items:center;min-width:44px;line-height:1.05;padding:3px 0;border-radius:10px;background:rgba(0,0,0,.18)}.ec-f small{font-size:10px;text-transform:uppercase;opacity:.75;letter-spacing:.05em}.ec-f b{font-size:20px}
 .ec-q{display:flex;align-items:center;gap:6px;font-size:14px;flex-wrap:wrap}.ec-sub{font-size:12px;opacity:.7;margin-top:2px}
 .ec-go{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:9px;font-weight:800;font-size:13px;color:var(--ec)}.ec-go span{font-size:18px}
+.hist .card:has(.cvis) .swapline{display:none}.hist .card:has(.cvis) .cvis{margin-bottom:4px}
+.segw{display:flex;width:100%}.segw button{flex:1;white-space:nowrap;font-size:13px;padding-left:6px;padding-right:6px}
+.segn{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--s2);font-size:11px;line-height:18px;margin-left:2px}.segn.rojo{background:#e0564f;color:#fff}
+.mb.on b{color:var(--khaki2,#e0b84f)}.mb.on i{background:var(--khaki2,#e0b84f)!important}
 </style>
 </head>
 <body>
@@ -539,7 +543,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10g",VERSION_TXT="10 dic";
+const VERSION="2026-12-10i",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];renderHdr()}}catch(e){}}
 async function actualizarApp(){toast("Actualizando…");try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update()}catch(e){}
@@ -1961,7 +1965,12 @@ function vComunicados(){
 function vTablon(){
   const l=buscaList();
   if(S.tab==="tab"&&comunNuevos().length)setTimeout(()=>lsSet("cv_comun_visto",new Date().toISOString()),1500);
-  let h=vComunicados()+vBolsa()+`<div class="mnav"><h2>Tablón de cambios</h2></div><p class="muted small" style="margin-top:-4px">Servicios que la gente quiere soltar. Si te viene bien, propón un cambio.</p>`;
+  const nc=comunNuevos().length,nb=(()=>{try{return S.yo?bolsaMatches().filter(o=>o.gente.includes(S.yo)).length:0}catch(e){return 0}})();
+  const tt=S.tabT||(nc?"com":"busca");
+  let h=`<div class="seg segw" style="margin:6px 0 12px">${[["busca",`🔄 Se busca${l.length?` <span class="segn">${l.length}</span>`:""}`],["bolsa",`🔁 Encajan${nb?` <span class="segn">${nb}</span>`:""}`],["com",`📢 Comunicados${nc?` <span class="segn rojo">${nc}</span>`:""}`]].map(([k,t])=>`<button class="${tt===k?"on":""}" data-a="tabt" data-v="${k}">${t}</button>`).join("")}</div>`;
+  if(tt==="com")return h+vComunicados();
+  if(tt==="bolsa"){const vb=vBolsa();return h+(vb||`<div class="emptyst"><div class="e">🔁</div>Ahora mismo no hay cambios que encajen solos.<br><span class="small">Aquí salen las parejas de compañeros que buscan cambio y se pueden cambiar entre ellos.</span></div>`)}
+  h+=`<p class="muted small" style="margin-top:-2px">Servicios que la gente quiere soltar. Si te viene bien, propón un cambio.</p>`;
   if(!l.length)return h+`<div class="emptyst"><div class="e">🔄</div>Nadie busca cambio ahora mismo.<br><span class="small">Toca uno de tus días y marca «Busco cambio».</span></div>`;
   return h+l.map(([k,p])=>{const t=tipoDe(k,p),pend=cambioDe(k,p);
     let act;
@@ -2014,13 +2023,17 @@ function vHist(){
   const mo=S.mes.getMonth(),acc=S.cambios.filter(c=>c.estado==="aceptado"&&!c.porAdmin),delMes=cambiosMes(),pend=pendientes();
   const vis=delMes.filter(c=>S.isOwner||!c.porAdmin).sort((a,b)=>String(b.resuelto||b.creado||"").localeCompare(String(a.resuelto||a.creado||"")));
   let h=mesNav(false);
-  if(verOficial())h+=vOficial();
+  {const pre=key(S.mes).slice(0,7),pOf=verOficial()?lineasOficial().filter(l=>l.dia.startsWith(pre)&&!l.hecho).length:0;
+   if(pOf)h+=vOficial();/* con cambios por pasar al oficial, se queda a la vista */
+   const H0=h;h="";
   if(verOficial())h+=`<div class="card"><div class="row"><div class="grow"><b>📄 Cuadrante en PDF o Excel</b><div class="small muted">${MESES[mo]} tal cual queda con todos los cambios, con el aspecto del oficial. En el móvil se abre el menú para guardarlo en Archivos o enviarlo</div></div><button class="btn pri sm" data-a="pdfmes">PDF</button><button class="btn sm" data-a="xlsxmes" style="margin-left:6px">📊 Excel</button></div></div>`;
   if(S.isOwner)h+=`<button class="opt" data-a="gen"><span style="font-size:22px">🗓️</span><div class="grow"><b>Generador de cuadrante</b><div class="sub">Propuesta equilibrada para el mando, en PDF</div></div>›</button>`;
   if(verOficial())h+=`<button class="opt" data-a="estad"><span style="font-size:22px">📈</span><div class="grow"><b>Estadísticas de cambios</b><div class="sub">Quién pide y quién cubre más, días que más se cambian…</div></div>›</button>`;
   if(verOficial())h+=`<div class="card"><div class="row"><div class="grow"><b>Lista para el mando</b><div class="small muted">${(()=>{const n=lineasOficial(true).filter(x=>x.dia.startsWith(key(S.mes).slice(0,7))).length;return n?`${n} cambio${n===1?"":"s"} en ${MESES[mo]}, todo en un mensaje`:`Sin cambios en ${MESES[mo]}`})()}</div></div><button class="btn pri sm" data-a="export">Generar</button></div><div id="expbox"></div></div>`;
+   if(!pOf&&verOficial())h+=vOficial();
+   h=h?H0+grupo("herr","🧰","Herramientas del mando","PDF/Excel del cuadrante, lista para el mando, generador y estadísticas",h):H0;}
   if(pend.length)h+=`<div class="sec">Pendientes (${pend.length})</div>`+pend.map(c=>cambioCard(c,c.otro===S.yo?"recibido":c.solicita===S.yo?"enviado":"")).join("");
-  h+=`<div class="sec">Cambios aprobados · ${MESES[mo]} (${vis.length})</div>`+(vis.length?vis.map(c=>cambioCard(c)).join(""):`<div class="emptyst small">Sin cambios cerrados en ${MESES[mo]}.</div>`);
+  h+=`<div class="sec">Cambios aprobados · ${MESES[mo]} (${vis.length})</div>`+(vis.length?`<div class="hist">${vis.map(c=>cambioCard(c)).join("")}</div>`:`<div class="emptyst small">Sin cambios cerrados en ${MESES[mo]}.</div>`);
   const cnt={},cub={};
   for(const c of acc){cnt[c.solicita]=(cnt[c.solicita]||0)+1;cnt[c.otro]=(cnt[c.otro]||0)+1;
     if(c.diaSolicitante&&!c.diaOtro)cub[c.otro]=(cub[c.otro]||0)+1;if(c.diaOtro&&!c.diaSolicitante)cub[c.solicita]=(cub[c.solicita]||0)+1}
@@ -2360,14 +2373,21 @@ function vHoras(){
   const tot=r=>Object.values(r).reduce((a,x)=>({g:a.g+x.g,i:a.i+x.i,h:a.h+x.h}),{g:0,i:0,h:0});
   const tM=tot(rM),tA=tot(rA);
   let h=`<div class="mnav"><h2>Balance</h2><div class="arrows"><button class="ib" data-a="mes" data-v="-1">‹</button><button class="ib" data-a="mes" data-v="1">›</button></div></div>`;
-  {const m=(S.yo&&rM[S.yo])||{g:0,i:0,h:0,fin:0},a=(S.yo&&rA[S.yo])||{g:0,i:0,h:0,fin:0};
+  const bt=S.balT||(S.yo&&!S.obs?"yo":"equipo");
+  h+=`<div class="seg segw" style="margin:0 0 12px">${(S.yo&&!S.obs?[["yo","👤 Lo mío"]]:[]).concat([["equipo","🏆 Equipo"],["reparto","🎄 Reparto"]]).map(([k,t])=>`<button class="${bt===k?"on":""}" data-a="balt" data-v="${k}">${t}</button>`).join("")}</div>`;
+  if(bt==="yo"){const m=(S.yo&&rM[S.yo])||{g:0,i:0,h:0,fin:0},a=(S.yo&&rA[S.yo])||{g:0,i:0,h:0,fin:0};
     h+=`<div class="sec" style="margin-top:6px">Tus guardias</div><div class="bal4">
       <div class="card bc"><div class="lbl">${MesN}</div><div class="bnum">${m.g}</div><div class="bsub">guardias · ${m.i} imaginaria${m.i===1?"":"s"}</div></div>
       <div class="card bc"><div class="lbl">Año ${y}</div><div class="bnum">${a.g}</div><div class="bsub">guardias · ${a.i} imaginaria${a.i===1?"":"s"}</div></div></div>
     <div class="sec">Tus horas</div><div class="bal4">
       <div class="card bc bh"><div class="lbl">${MesN}</div><div class="bnum">${m.h}<small>h</small></div><div class="bsub">${m.fin} en finde o festivo</div></div>
       <div class="card bc bh"><div class="lbl">Total ${y}</div><div class="bnum">${a.h}<small>h</small></div><div class="bsub">${a.fin} en finde o festivo</div></div></div>`;
-  }
+    const meses=[...new Set(Object.keys(S.guardias).filter(k=>k.startsWith(y+"-")).map(k=>k.slice(0,7)))].sort();
+    if(meses.length>1){const vals=meses.map(mm=>(resumen(k=>k.startsWith(mm))[S.yo]||{h:0,g:0}));const mxx=Math.max(1,...vals.map(v=>v.h));
+      h+=`<div class="sec">Tus horas mes a mes</div><div class="card"><div class="mbars">${meses.map((mm,i)=>`<div class="mb ${mm===pre?"on":""}"><b>${vals[i].h}</b><i style="height:${Math.max(4,vals[i].h/mxx*90)}px"></i><span>${MESES[Number(mm.slice(5))-1].slice(0,3)}</span></div>`).join("")}</div></div>`}
+    return h}
+  if(bt==="reparto"){const rp0=reparto(y);if(!S.miembros.some(p=>rp0[p].fin||rp0[p].fest||rp0[p].nav))return h+`<div class="emptyst">Aún no hay guardias en finde, festivo ni Navidad en ${y}.</div>`}
+  if(bt==="equipo"){
   const r=modo==="mes"?rM:rA,titulo=modo==="mes"?`${MesN} ${y}`:`Año ${y}`;
   h+=`<div class="row" style="margin:20px 0 8px"><div class="sec grow" style="margin:0">🏆 Ranking de horas</div><div class="seg"><button class="${modo==="mes"?"on":""}" data-a="hmodo" data-v="mes">Mes</button><button class="${modo==="ano"?"on":""}" data-a="hmodo" data-v="ano">Año</button></div></div>`;
   const ps=S.miembros.filter(p=>r[p]&&(r[p].h>0||r[p].g>0||r[p].i>0)).sort((a,b)=>r[b].h-r[a].h||r[b].g-r[a].g||r[b].i-r[a].i||rango(a)-rango(b));
@@ -2381,13 +2401,11 @@ function vHoras(){
   const sin=S.miembros.filter(p=>!ps.includes(p));
   if(sin.length)h+=`<p class="small muted" style="margin:8px 0 2px">Sin servicios en ${modo==="mes"?MESES[mo]:y}: ${sin.map(esc).join(", ")}</p>`;
   h+=`<p class="small muted" style="margin:8px 0 0">F/F = en fin de semana o festivo. ${H().G} h por guardia${H().I?` y ${H().I} h por imaginaria`:"; las imaginarias no suman horas"}. Incluye los cambios entre compañeros.</p></div>`;
+  return h}
   {const rp=reparto(y),mediaRp=S.miembros.length?S.miembros.reduce((a,p)=>a+rp[p].fin+rp[p].fest+rp[p].nav,0)/S.miembros.length:0,ps2=S.miembros.filter(p=>rp[p].fin||rp[p].fest||rp[p].nav).sort((a,b)=>(rp[b].nav-rp[a].nav)||(rp[b].fest-rp[a].fest)||(rp[b].fin-rp[a].fin));
     if(ps2.length)h+=`<div class="sec">🎄 Reparto justo · ${y}</div><div class="card" style="padding:8px 12px"><div class="rk rkh rp"><span></span><span>Nombre</span><span>Finde</span><span>Festivo</span><span>Navidad</span></div>`+
       ps2.map(p=>{const tot=rp[p].fin+rp[p].fest+rp[p].nav,arriba=tot>=mediaRp+2;return `<div class="rk rp ${p===S.yo?"yo":""}" ${arriba?'style="background:rgba(255,140,66,.1)"':""}>${av(p,24)}<span class="hn"><b>${esc(p)}</b>${arriba?' <span title="Por encima de la media">⬆️</span>':""}</span><span>${rp[p].fin}</span><span>${rp[p].fest}</span><span>${rp[p].nav||"·"}</span></div>`}).join("")+
       `<p class="small muted" style="margin:8px 0 0">Guardias en sábado o domingo, en festivo (nacional y de Cataluña) y en Navidad (24, 25 y 31 de diciembre y 1 de enero). Sirve para repartir los turnos especiales con justicia.</p></div>`}
-  if(modo==="ano"&&S.yo){const meses=[...new Set(Object.keys(S.guardias).filter(k=>k.startsWith(y+"-")).map(k=>k.slice(0,7)))].sort();
-    if(meses.length>1){const vals=meses.map(m=>(resumen(k=>k.startsWith(m))[S.yo]||{h:0,g:0}));const mxx=Math.max(1,...vals.map(v=>v.h));
-      h+=`<div class="sec">Tus horas mes a mes</div><div class="card"><div class="mbars">${meses.map((m,i)=>`<div class="mb"><b>${vals[i].h}</b><i style="height:${Math.max(4,vals[i].h/mxx*90)}px"></i><span>${MESES[Number(m.slice(5))-1].slice(0,3)} · ${vals[i].g}G</span></div>`).join("")}</div></div>`}}
   return h;
 }
 function mesesConDatos(){return [...new Set(Object.keys(S.guardias).map(k=>k.slice(0,7)))].sort().reverse()}
@@ -2869,6 +2887,8 @@ document.addEventListener("click",async e=>{
     case "fddesc":fdDescargar(v);break;
     case "fdayuda":openSheet(sheetFdAyuda);break;
     case "pruebapdf":{const r=await pruebaAnexo(false,true);if(r)toast(r);break}
+    case "balt":S.balT=v;render();scrollTo(0,0);break;
+    case "tabt":S.tabT=v;render();scrollTo(0,0);break;
     case "pedircambio":openSheet(sheetPedirDia);break;
     case "instalarver":openSheet(sheetInstalar);break;
     case "instalarno":lsSet("cv_instno",String(Date.now()+14*864e5));render();break;
