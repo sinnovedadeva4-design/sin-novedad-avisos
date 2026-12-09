@@ -68,9 +68,10 @@ async function caducarPendientes(ahora) {
   let n = 0;
   for (const d of q.docs) {
     const ms = movsDe(d.data()).map((m) => m.dia).filter(Boolean);
-    const pasado = ms.some((k) => k < hoyK), plazo = !anexo && ms.some((k) => hoyK >= cierreDe(k.slice(0, 7), P)); // con Anexo A, fuera de plazo sigue valiendo
-    if (!pasado && !plazo) continue;
-    await d.ref.update({ estado: "caducado", resuelto: ahora.toISOString(), motivo: pasado ? "pasado" : "plazo" });
+    const lim = (() => { const d = new Date(hoyK + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 2); return d.toISOString().slice(0, 10); })();
+    const pasado = ms.some((k) => k < hoyK), tarde = !pasado && ms.some((k) => k < lim), plazo = !anexo && ms.some((k) => hoyK >= cierreDe(k.slice(0, 7), P)); // con Anexo A, fuera de plazo sigue valiendo
+    if (!pasado && !tarde && !plazo) continue; // menos de 48 h: ya no se puede aceptar
+    await d.ref.update({ estado: "caducado", resuelto: ahora.toISOString(), motivo: pasado ? "pasado" : tarde ? "antelacion" : "plazo" });
     n++;
   }
   if (n) console.log(`✔ Pendientes caducados: ${n}`);
@@ -84,7 +85,7 @@ async function avisosCambios(ahora) {
     const c = doc.data();
     if (c.avisadoResp || !["aceptado", "rechazado", "caducado"].includes(c.estado)) continue;
     if (c.estado === "caducado") {
-      const m0c = movsDe(c)[0] || {}, txt = c.motivo === "pasado" ? "el día ya pasó sin que se aceptara" : "se cerró el plazo de cambios sin que se aceptara";
+      const m0c = movsDe(c)[0] || {}, txt = c.motivo === "pasado" ? "el día ya pasó sin que se aceptara" : c.motivo === "antelacion" ? "quedaban menos de 48 h y no se aceptó a tiempo" : "se cerró el plazo de cambios sin que se aceptara";
       const a = esTriple(c) ? [c.solicita, c.otro, c.tercero] : [c.solicita];
       for (const p of a) n += await enviarA(p, "⌛ Cambio caducado", `Tu cambio de la ${servicio(m0c.t)} del ${fechaCorta(m0c.dia)}${esTriple(c) ? " (a tres)" : ` con ${c.otro}`} ha caducado: ${txt}.`);
       await doc.ref.update({ avisadoResp: true });
@@ -296,9 +297,11 @@ const FRASES_I = [
 // Secretos en GitHub: GMAIL_USER (la cuenta de Gmail) y GMAIL_PASS (su "contraseña de aplicación" de 16 letras).
 const OFICINA = "seguridad_eva4@mde.es";
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-async function adjuntosDe(d, x) { // los Anexos A van en correos/{id}/adj/{n}; los antiguos, en x.docx
-  const q = await d.ref.collection("adj").get(), L = q.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((a) => a.data() || {});
-  const adj = L.filter((a) => a.data).map((a) => ({ filename: String(a.nombre || "Anexo_A.docx"), content: Buffer.from(a.data, "base64"), contentType: DOCX }));
+const tipoDe = (n) => (/\.pdf$/i.test(n) ? "application/pdf" : DOCX);
+async function adjuntosDe(d, x) { // Anexos A: correos/{id}/adj/{n} (Word) o, con firma digital, firmados/{id}/pdf/{n} (PDF firmados)
+  const q = x.firmados ? await db.collection(`firmados/${x.cambio || d.id}/pdf`).get() : await d.ref.collection("adj").get();
+  const L = q.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((a) => a.data() || {});
+  const adj = L.filter((a) => a.data).map((a) => { const n = String(a.nombre || "Anexo_A.docx"); return { filename: n, content: Buffer.from(a.data, "base64"), contentType: tipoDe(n) }; });
   if (!adj.length && x.docx) adj.push({ filename: String(x.nombre || "Anexo_A.docx"), content: Buffer.from(x.docx, "base64"), contentType: DOCX });
   return { adj, borrar: async () => { for (const a of q.docs) await a.ref.delete().catch(() => {}); } };
 }
@@ -358,7 +361,7 @@ async function limpiarJustificantes(ahora) {
   }
 }
 
-const VERSION_ROBOT = "9-dic-c";
+const VERSION_ROBOT = "10-dic-b";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
