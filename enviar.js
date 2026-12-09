@@ -61,13 +61,14 @@ const esTriple = (c) => Array.isArray(c.movs);
 
 // Respuestas y peticiones de cambio de los últimos 2 días que aún no se han avisado.
 // Pendientes que ya no se pueden aceptar (plazo cerrado o día pasado): se marcan como caducados.
+async function conAnexo() { try { const s = await db.doc("app/ajustes").get(); return !!(s.exists && s.data().anexo); } catch (e) { return false; } }
 async function caducarPendientes(ahora) {
-  const hoyK = fmt(ahora, { year: "numeric", month: "2-digit", day: "2-digit" }), P = await leerPlazos();
+  const hoyK = fmt(ahora, { year: "numeric", month: "2-digit", day: "2-digit" }), P = await leerPlazos(), anexo = await conAnexo();
   const q = await db.collection("cambios").where("estado", "==", "pendiente").get();
   let n = 0;
   for (const d of q.docs) {
     const ms = movsDe(d.data()).map((m) => m.dia).filter(Boolean);
-    const pasado = ms.some((k) => k < hoyK), plazo = ms.some((k) => hoyK >= cierreDe(k.slice(0, 7), P));
+    const pasado = ms.some((k) => k < hoyK), plazo = !anexo && ms.some((k) => hoyK >= cierreDe(k.slice(0, 7), P)); // con Anexo A, fuera de plazo sigue valiendo
     if (!pasado && !plazo) continue;
     await d.ref.update({ estado: "caducado", resuelto: ahora.toISOString(), motivo: pasado ? "pasado" : "plazo" });
     n++;
@@ -187,7 +188,7 @@ async function avisoCierre(ahora) {
   const push = await db.collection("push").get();
   const nombres = [...new Set(push.docs.map((x) => (x.data() || {}).nombre).filter(Boolean))];
   let n = 0;
-  for (const p of nombres) n += await enviarA(p, "⏰ Hoy es el último día para pedir cambios", `Mañana, ${fechaTxt(cierre)}, se cierran los cambios de ${mesN}. Lo que no esté aceptado hoy ya no se podrá hacer.`);
+  for (const p of nombres) n += await enviarA(p, "⏰ Hoy es el último día para pedir cambios", (await conAnexo()) ? `Mañana, ${fechaTxt(cierre)}, se cierra el plazo de ${mesN}. Después solo se podrán hacer cambios justificados: la solicitud (Anexo A) irá automáticamente a seguridad.` : `Mañana, ${fechaTxt(cierre)}, se cierran los cambios de ${mesN}. Lo que no esté aceptado hoy ya no se podrá hacer.`);
   await ref.set({ fecha: ahora.toISOString(), meses: grupo, enviados: n });
   console.log(`✔ Aviso de cierre (${cierre}): ${n}`);
 }
@@ -294,6 +295,13 @@ const FRASES_I = [
 // ✉️ Correos a la oficina de seguridad con el Anexo A adjunto (gratis, desde Gmail).
 // Secretos en GitHub: GMAIL_USER (la cuenta de Gmail) y GMAIL_PASS (su "contraseña de aplicación" de 16 letras).
 const OFICINA = "seguridad_eva4@mde.es";
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+async function adjuntosDe(d, x) { // los Anexos A van en correos/{id}/adj/{n}; los antiguos, en x.docx
+  const q = await d.ref.collection("adj").get(), L = q.docs.sort((a, b) => Number(a.id) - Number(b.id)).map((a) => a.data() || {});
+  const adj = L.filter((a) => a.data).map((a) => ({ filename: String(a.nombre || "Anexo_A.docx"), content: Buffer.from(a.data, "base64"), contentType: DOCX }));
+  if (!adj.length && x.docx) adj.push({ filename: String(x.nombre || "Anexo_A.docx"), content: Buffer.from(x.docx, "base64"), contentType: DOCX });
+  return { adj, borrar: async () => { for (const a of q.docs) await a.ref.delete().catch(() => {}); } };
+}
 async function enviarCorreos() {
   const q = await db.collection("correos").get();
   if (q.empty) return;
@@ -305,22 +313,21 @@ async function enviarCorreos() {
     const x = d.data() || {};
     if (x.prueba) { // 🧪 prueba del admin: va a la propia cuenta de Gmail, nunca a seguridad
       try {
-        const adj = [];
-        if (x.docx) adj.push({ filename: String(x.nombre || "PRUEBA_Anexo_A.docx"), content: Buffer.from(x.docx, "base64") });
+        const A = await adjuntosDe(d, x), adj = A.adj;
         if (x.justi && x.justi.data) adj.push({ filename: "Justificante_" + String(x.justi.nombre || "adjunto"), content: Buffer.from(String(x.justi.data).split(",")[1] || "", "base64"), contentType: String(x.justi.tipo || "") });
         await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: user, subject: String(x.asunto || "[PRUEBA]"),
           text: "⚠️ CORREO DE PRUEBA: así le llegaría a la oficina de seguridad (" + OFICINA + ").\n\n" + String(x.texto || "") + (x.justi ? "\n\nSe adjunta justificante del motivo del cambio." : ""), attachments: adj });
         console.log("✔ Correo de PRUEBA enviado a", user);
+        await A.borrar();
       } catch (e) { console.error("Correo de prueba:", e.message || e); }
       await d.ref.delete(); continue;
     }
     const cref = db.doc("cambios/" + (x.cambio || d.id)), c = await cref.get();
     if (!c.exists || c.data().estado !== "aceptado") { console.log("Correo descartado (el cambio ya no está aprobado):", d.id); await d.ref.delete(); continue; }
+    let A = null;
     try {
       const jref = db.doc("justificantes/" + (x.cambio || d.id)), j = await jref.get(), jd = j.exists ? j.data() : null;
-      const adj = [];
-      if (x.docx) adj.push({ filename: String(x.nombre || "Anexo_A.docx"), content: Buffer.from(x.docx, "base64"),
-        contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+      A = await adjuntosDe(d, x); const adj = A.adj, nAnexos = adj.length;
       if (jd && jd.data) adj.push({ filename: "Justificante_" + String(jd.nombre || "adjunto").replace(/[^\wáéíóúñÁÉÍÓÚÑ.\- ]/g, "_"),
         content: Buffer.from(String(jd.data).split(",")[1] || "", "base64"), contentType: String(jd.tipo || "application/octet-stream") });
       await tx.sendMail({
@@ -328,14 +335,14 @@ async function enviarCorreos() {
         text: String(x.texto || "") + (jd ? "\n\nSe adjunta justificante del motivo del cambio." : ""), attachments: adj,
       });
       if (j.exists) await jref.delete().catch(() => {});
-      await cref.update({ correo: new Date().toISOString(), anexo: !!x.docx, correoError: null, correoCola: admin.firestore.FieldValue.delete(),
+      await cref.update({ correo: new Date().toISOString(), anexo: nAnexos > 0, correoError: null, correoCola: admin.firestore.FieldValue.delete(),
         ...(jd ? { justi: { ...(c.data().justi || {}), enviado: true } } : {}) });
-      await d.ref.delete(); ENVIADOS++;
-      console.log("✔ Correo a la oficina enviado:", x.asunto, x.docx ? "(con Anexo A)" : "(sin Anexo A)");
+      await A.borrar(); await d.ref.delete(); ENVIADOS++;
+      console.log("✔ Correo a la oficina enviado:", x.asunto, nAnexos ? `(con ${nAnexos} Anexo A)` : "(sin Anexo A)");
     } catch (e) {
       const n = (x.intentos || 0) + 1, m = String(e && e.message || e).slice(0, 200);
       console.error("Correo a la oficina:", m);
-      if (n >= 5) { await cref.update({ correoError: m, correoCola: admin.firestore.FieldValue.delete() }).catch(() => {}); await d.ref.delete(); }
+      if (n >= 5) { await cref.update({ correoError: m, correoCola: admin.firestore.FieldValue.delete() }).catch(() => {}); if (A) await A.borrar(); await d.ref.delete(); }
       else await d.ref.update({ intentos: n, ultimoError: m });
     }
   }
@@ -351,7 +358,7 @@ async function limpiarJustificantes(ahora) {
   }
 }
 
-const VERSION_ROBOT = "9-dic-a";
+const VERSION_ROBOT = "9-dic-c";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
