@@ -1,0 +1,25 @@
+# Publica la app (web + reglas) en Firebase cada vez que cambia algo dentro de la carpeta app/.
+# Así se puede actualizar desde el móvil: subes el archivo a GitHub y en 1-2 minutos está publicado.
+name: Publicar la app
+on:
+  push:
+    paths: ["app/**"]
+  workflow_dispatch:
+concurrency: publicar
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Publicar en Firebase (hosting + reglas)
+        working-directory: app
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 deploy --only hosting,firestore:rules --project sin-novedad-eva4 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
