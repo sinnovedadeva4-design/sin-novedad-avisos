@@ -1,0 +1,199 @@
+rules_version = '2';
+// Reglas de seguridad de Sin Novedad.
+// IMPORTANTE: cambia el correo de abajo por el TUYO (el mismo que en public/config.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == "eric.romrub1996@gmail.com"
+        && request.auth.token.email_verified == true;
+    }
+    function aprobado() { return signedIn() && exists(/databases/$(database)/documents/aprobados/$(request.auth.uid)); }
+    function dentro() { return isAdmin() || aprobado(); }
+    function miNombre() { return get(/databases/$(database)/documents/aprobados/$(request.auth.uid)).data.nombre; }
+    function registroAbierto() {
+      return !exists(/databases/$(database)/documents/app/ajustes)
+        || get(/databases/$(database)/documents/app/ajustes).data.cerrado != true;
+    }
+
+    // ---- Plazo de cambios, comprobado con la hora del servidor (no se lo salta nadie cambiando la hora del móvil) ----
+    // Un mes se cierra el día 25 del mes anterior a las 00:00 (hora de España), salvo otra fecha en app/plazos.
+    function plazosMeses() {
+      return exists(/databases/$(database)/documents/app/plazos)
+        ? get(/databases/$(database)/documents/app/plazos).data.get("meses", {}) : {};
+    }
+    function fechaTs(s) { return timestamp.date(int(s.split("-")[0]), int(s.split("-")[1]), int(s.split("-")[2])); }
+    function cierreTs(dia) {
+      let y = int(dia.split("-")[0]);
+      let mo = int(dia.split("-")[1]);
+      let m = dia.split("-")[0] + "-" + dia.split("-")[1];
+      let fijo = plazosMeses().get(m, "");
+      return fijo is string && fijo.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") ? fechaTs(fijo)
+        : m == "2027-01" ? timestamp.date(2026, 11, 25)
+        : mo == 1 ? timestamp.date(y - 1, 12, 25) : timestamp.date(y, mo - 1, 25);
+    }
+    // Abierto si no es una fecha (p. ej. vacío) o si aún no ha llegado el cierre (00:00 de España = 23:00 UTC del día anterior).
+    // Con «Correo con Anexo A» activo (app/ajustes.anexo), fuera de plazo también se puede: va justificado a seguridad.
+    function conAnexo() {
+      return exists(/databases/$(database)/documents/app/ajustes)
+        && get(/databases/$(database)/documents/app/ajustes).data.get("anexo", false) == true;
+    }
+    // 48 h de antelación: un servicio del día D se puede cambiar hasta el final del día D-2 (hora de España).
+    function conAntelacion(dia) {
+      return !(dia is string) || !dia.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+        || request.time < fechaTs(dia) - duration.value(25, "h");
+    }
+    function abierto(dia) {
+      return conAntelacion(dia) && (conAnexo() || !(dia is string) || !dia.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+        || request.time < cierreTs(dia) - duration.value(1, "h"));
+    }
+    function sub(c, k, f) { return c.get(k, null) is map ? c.get(k, null).get(f, null) : null; }
+    function nMovs(c) { return c.get("movs", null) is list ? c.movs.size() : 0; }
+    function diaMov(c, i) { return c.movs[i] is map ? c.movs[i].get("dia", null) : null; }
+    function diasAbiertos(c) {
+      return abierto(c.get("diaSolicitante", null)) && abierto(c.get("diaOtro", null))
+        && abierto(sub(c, "extra", "dia"))
+        && abierto(sub(c, "par", "diaSolicitante")) && abierto(sub(c, "par", "diaOtro"))
+        && (nMovs(c) < 1 || abierto(diaMov(c, 0)))
+        && (nMovs(c) < 2 || abierto(diaMov(c, 1)))
+        && (nMovs(c) < 3 || abierto(diaMov(c, 2)));
+    }
+
+    // Ajustes (solo "registro abierto/cerrado"): lo puede leer cualquiera con sesión.
+    match /app/ajustes { allow read: if signedIn(); allow write: if isAdmin(); }
+    // Compañeros, antigüedad y horas.
+    match /app/config { allow read: if dentro(); allow write: if isAdmin(); }
+    // Último cuadrante publicado (para el aviso del plazo de cambios).
+    match /app/publicado { allow read: if dentro(); allow write: if isAdmin(); }
+    // Fecha de cierre de cambios por mes (la pone el admin).
+    match /app/plazos { allow read: if dentro(); allow write: if isAdmin(); }
+    // Estado del sistema: lo escribe el robot (con su llave de servicio), lo lee el admin.
+    match /app/estado { allow read: if isAdmin(); allow write: if false; }
+    // Qué versión de la app tiene cada uno (cada uno escribe la suya; la lee el admin).
+    match /versiones/{uid} {
+      allow read: if isAdmin();
+      allow write: if dentro() && request.auth.uid == uid;
+    }
+
+    // Solicitudes de acceso: cada uno crea la suya (si el registro está abierto) y solo la ve él y el admin.
+    match /solicitudes/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid && registroAbierto()
+        && request.resource.data.keys().hasOnly(["nombreLibre", "empleo", "email", "fecha"])
+        && request.resource.data.nombreLibre is string && request.resource.data.nombreLibre.size() <= 80;
+      allow update: if false;
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    }
+
+    // Quién tiene acceso y con qué nombre del cuadrante: solo lo concede el admin.
+    match /aprobados/{uid} {
+      allow read: if dentro() || (signedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    // Cuadrante: lo leen los que están dentro; lo modifican al aceptar cambios o marcar "busco cambio".
+    match /guardias/{dia} {
+      allow read: if dentro();
+      // Los compañeros solo pueden tocar el cuadrante (al aceptar cambios o marcar "busco cambio") mientras el plazo de ese mes está abierto.
+      allow write: if isAdmin() || (aprobado() && abierto(dia));
+    }
+
+    // Solicitudes de cambio entre compañeros.
+    match /cambios/{id} {
+      allow read: if dentro();
+      allow create: if isAdmin() || (aprobado()
+        && request.resource.data.solicita == miNombre()
+        && request.resource.data.estado == "pendiente"
+        && diasAbiertos(request.resource.data));
+      allow update: if isAdmin() || (aprobado()
+        && (resource.data.solicita == miNombre() || resource.data.otro == miNombre()
+            || resource.data.get("tercero", "") == miNombre())
+        // Aceptar (o dar el visto bueno en un cambio a tres) solo con el plazo abierto; rechazar o cancelar, siempre.
+        && (!(request.resource.data.estado in ["aceptado", "pendiente"])
+            || (resource.data.estado == "aceptado" && request.resource.data.estado == "aceptado") // datos del correo / firma de un cambio ya hecho
+            || diasAbiertos(resource.data)));
+      allow delete: if isAdmin();
+    }
+
+    // Marcas "pasado al cuadrante oficial": las ponen el admin y los de solo consulta (los que no están en el equipo).
+    function observador() {
+      return aprobado() && (get(/databases/$(database)/documents/aprobados/$(request.auth.uid)).data.get("consulta", false) == true
+        || !(miNombre() in get(/databases/$(database)/documents/app/config).data.miembros));
+    }
+    match /oficial/{id} { allow read: if dentro(); allow write: if isAdmin() || observador(); }
+
+    // Días que cada uno quiere librar: los ve todo el equipo, cada uno solo edita los suyos.
+    match /libres/{uid} {
+      allow read: if dentro();
+      allow write: if isAdmin() || (aprobado() && request.auth.uid == uid);
+    }
+
+    // Comunicados del mando: los ve todo el equipo; publican el admin y los de solo consulta.
+    match /comunicados/{id} {
+      allow read: if dentro();
+      allow create: if isAdmin() || observador();
+      // El admin puede editarlo todo; cada compañero solo puede marcar su propio "Enterado".
+      allow update: if isAdmin() || (aprobado()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["leido"])
+        && request.resource.data.leido.diff(resource.data.get("leido", {})).affectedKeys().hasOnly([miNombre()]));
+      allow delete: if isAdmin() || (aprobado() && resource.data.autor == miNombre());
+    }
+
+    // Copia del último PDF subido, para poder restablecer el cuadrante. Solo el admin.
+    match /original/{dia} { allow read, write: if isAdmin(); }
+
+    // Historial de correcciones del administrador.
+    match /log/{id} { allow read: if dentro(); allow write: if isAdmin(); }
+
+    // Móviles para WhatsApp: cada uno el suyo; el admin, cualquiera.
+    // Correos a la oficina de seguridad en cola: los crea quien acepta; los envía y borra el robot (Gmail).
+    match /correos/{id} {
+      allow read, update, delete: if isAdmin();
+      // Cada Anexo A (.docx) va en su propio documento: correos/{id}/adj/{n}
+      match /adj/{n} {
+        allow read, update, delete: if isAdmin();
+        allow create: if aprobado() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      }
+      allow create: if isAdmin() || (aprobado() && request.resource.data.cambio == id && !("prueba" in request.resource.data)
+        && request.resource.data.texto is string && request.resource.data.texto.size() < 3000);
+    }
+    // Justificantes (médico, examen…): los sube quien pide el cambio; solo los ven él y el admin. El robot los adjunta al correo y los borra.
+    match /justificantes/{id} {
+      allow read: if isAdmin() || (aprobado() && resource.data.por == miNombre());
+      allow create: if aprobado() && request.resource.data.por == miNombre()
+        && get(/databases/$(database)/documents/cambios/$(id)).data.solicita == miNombre()
+        && request.resource.data.data is string && request.resource.data.data.size() < 950000;
+      allow delete: if isAdmin() || (aprobado() && resource.data.por == miNombre());
+      allow update: if isAdmin();
+    }
+    // 🔏 Firma digital: PDFs del Anexo A que van firmando los compañeros (y el comandante, subido por el admin).
+    match /firmados/{id}/pdf/{n} {
+      allow read: if dentro();
+      allow create, update: if aprobado() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if isAdmin();
+    }
+    // Firma dibujada para el Anexo A: cada uno la suya (con su nombre); la leen los del equipo para generar el Anexo.
+    match /firmas/{id} {
+      allow read: if dentro();
+      allow write: if isAdmin() || (aprobado() && request.auth.uid == id
+        && (request.resource == null || (request.resource.data.nombre == miNombre()
+            && request.resource.data.png is string && request.resource.data.png.size() < 100000)));
+    }
+    match /tel/{id} {
+      allow read: if dentro();
+      allow write: if isAdmin() || (aprobado() && request.auth.uid == id
+        && (request.resource == null || request.resource.data.nombre == miNombre()));
+    }
+
+    // Avisos al móvil: cada uno guarda el token de su móvil. Solo lo lee el servidor (y el admin).
+    match /push/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if aprobado() && request.auth.uid == uid;
+    }
+
+    // Todo lo demás, cerrado.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
