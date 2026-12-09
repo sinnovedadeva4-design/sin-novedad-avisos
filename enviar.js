@@ -302,7 +302,19 @@ async function enviarCorreos() {
   const nodemailer = require("nodemailer");
   const tx = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
   for (const d of q.docs) {
-    const x = d.data() || {}, cref = db.doc("cambios/" + (x.cambio || d.id)), c = await cref.get();
+    const x = d.data() || {};
+    if (x.prueba) { // 🧪 prueba del admin: va a la propia cuenta de Gmail, nunca a seguridad
+      try {
+        const adj = [];
+        if (x.docx) adj.push({ filename: String(x.nombre || "PRUEBA_Anexo_A.docx"), content: Buffer.from(x.docx, "base64") });
+        if (x.justi && x.justi.data) adj.push({ filename: "Justificante_" + String(x.justi.nombre || "adjunto"), content: Buffer.from(String(x.justi.data).split(",")[1] || "", "base64"), contentType: String(x.justi.tipo || "") });
+        await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: user, subject: String(x.asunto || "[PRUEBA]"),
+          text: "⚠️ CORREO DE PRUEBA: así le llegaría a la oficina de seguridad (" + OFICINA + ").\n\n" + String(x.texto || "") + (x.justi ? "\n\nSe adjunta justificante del motivo del cambio." : ""), attachments: adj });
+        console.log("✔ Correo de PRUEBA enviado a", user);
+      } catch (e) { console.error("Correo de prueba:", e.message || e); }
+      await d.ref.delete(); continue;
+    }
+    const cref = db.doc("cambios/" + (x.cambio || d.id)), c = await cref.get();
     if (!c.exists || c.data().estado !== "aceptado") { console.log("Correo descartado (el cambio ya no está aprobado):", d.id); await d.ref.delete(); continue; }
     try {
       const jref = db.doc("justificantes/" + (x.cambio || d.id)), j = await jref.get(), jd = j.exists ? j.data() : null;
@@ -339,7 +351,7 @@ async function limpiarJustificantes(ahora) {
   }
 }
 
-const VERSION_ROBOT = "7-dic-b";
+const VERSION_ROBOT = "9-dic-a";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
