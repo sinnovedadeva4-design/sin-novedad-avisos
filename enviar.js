@@ -166,8 +166,9 @@ async function avisoComunicados(ahora) {
   const nombres = [...new Set(push.docs.map((x) => (x.data() || {}).nombre).filter(Boolean))];
   let n = 0;
   for (const d of nuevos) {
-    const c = d.data(), txt = String(c.texto || "");
-    for (const p of nombres) n += await enviarA(p, "📢 Comunicado", txt.length > 180 ? txt.slice(0, 177) + "…" : txt);
+    const c = d.data(), txt = String(c.texto || "").replace(/\*\*/g, "");
+    const cuerpo = c.titulo ? `${c.titulo} · Toca para leerlo entero` : (txt.length > 180 ? txt.slice(0, 177) + "… (toca para leer más)" : txt);
+    for (const p of nombres) n += await enviarA(p, "📢 Comunicado", cuerpo);
     await d.ref.update({ avisado: true });
   }
   console.log(`✔ Comunicados avisados: ${nuevos.length} (${n} envíos)`);
@@ -361,7 +362,7 @@ async function limpiarJustificantes(ahora) {
   }
 }
 
-const VERSION_ROBOT = "10-dic-b";
+const VERSION_ROBOT = "10-dic-c";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
