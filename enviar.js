@@ -291,9 +291,57 @@ const FRASES_I = [
   "Mañana imaginaria. Que no suene el teléfono… pero si suena, estás listo 📞",
 ];
 
-const VERSION_ROBOT = "26-nov-c";
+// ✉️ Correos a la oficina de seguridad con el Anexo A adjunto (gratis, desde Gmail).
+// Secretos en GitHub: GMAIL_USER (la cuenta de Gmail) y GMAIL_PASS (su "contraseña de aplicación" de 16 letras).
+const OFICINA = "seguridad_eva4@mde.es";
+async function enviarCorreos() {
+  const q = await db.collection("correos").get();
+  if (q.empty) return;
+  const user = process.env.GMAIL_USER, pass = (process.env.GMAIL_PASS || "").replace(/\s+/g, "");
+  if (!user || !pass) { console.error(`Hay ${q.size} correo(s) a la oficina en cola, pero faltan los secretos GMAIL_USER y GMAIL_PASS`); return; }
+  const nodemailer = require("nodemailer");
+  const tx = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
+  for (const d of q.docs) {
+    const x = d.data() || {}, cref = db.doc("cambios/" + (x.cambio || d.id)), c = await cref.get();
+    if (!c.exists || c.data().estado !== "aceptado") { console.log("Correo descartado (el cambio ya no está aprobado):", d.id); await d.ref.delete(); continue; }
+    try {
+      const jref = db.doc("justificantes/" + (x.cambio || d.id)), j = await jref.get(), jd = j.exists ? j.data() : null;
+      const adj = [];
+      if (x.docx) adj.push({ filename: String(x.nombre || "Anexo_A.docx"), content: Buffer.from(x.docx, "base64"),
+        contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+      if (jd && jd.data) adj.push({ filename: "Justificante_" + String(jd.nombre || "adjunto").replace(/[^\wáéíóúñÁÉÍÓÚÑ.\- ]/g, "_"),
+        content: Buffer.from(String(jd.data).split(",")[1] || "", "base64"), contentType: String(jd.tipo || "application/octet-stream") });
+      await tx.sendMail({
+        from: `"Sin Novedad · EVA 4" <${user}>`, to: OFICINA, subject: String(x.asunto || "Cambio de servicio"),
+        text: String(x.texto || "") + (jd ? "\n\nSe adjunta justificante del motivo del cambio." : ""), attachments: adj,
+      });
+      if (j.exists) await jref.delete().catch(() => {});
+      await cref.update({ correo: new Date().toISOString(), anexo: !!x.docx, correoError: null, correoCola: admin.firestore.FieldValue.delete(),
+        ...(jd ? { justi: { ...(c.data().justi || {}), enviado: true } } : {}) });
+      await d.ref.delete(); ENVIADOS++;
+      console.log("✔ Correo a la oficina enviado:", x.asunto, x.docx ? "(con Anexo A)" : "(sin Anexo A)");
+    } catch (e) {
+      const n = (x.intentos || 0) + 1, m = String(e && e.message || e).slice(0, 200);
+      console.error("Correo a la oficina:", m);
+      if (n >= 5) { await cref.update({ correoError: m, correoCola: admin.firestore.FieldValue.delete() }).catch(() => {}); await d.ref.delete(); }
+      else await d.ref.update({ intentos: n, ultimoError: m });
+    }
+  }
+}
+
+// 🧹 Justificantes que ya no hacen falta (cambio rechazado/cancelado/borrado, o aprobado hace más de 30 días): fuera, son datos delicados.
+async function limpiarJustificantes(ahora) {
+  const q = await db.collection("justificantes").get();
+  for (const d of q.docs) {
+    const c = await db.doc("cambios/" + d.id).get(), e = c.exists ? c.data().estado : null;
+    const viejo = (ahora - new Date(d.data().creado || 0)) > 30 * 864e5;
+    if (!c.exists || !["pendiente", "aceptado"].includes(e) || (e === "aceptado" && viejo)) { await d.ref.delete(); console.log("Justificante borrado:", d.id); }
+  }
+}
+
+const VERSION_ROBOT = "7-dic-b";
 async function main() {
-  console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal)`);
+  console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
     const ap = await db.collection("aprobados").where("email", "==", ADMIN_EMAIL).get();
     if (ap.empty) throw new Error("No encuentro tu cuenta de administrador en 'aprobados'.");
@@ -305,6 +353,8 @@ async function main() {
     return;
   }
   const ahora = new Date();
+  await enviarCorreos().catch((e) => console.error("Correos:", e.message || e));
+  await limpiarJustificantes(ahora).catch((e) => console.error("Justificantes:", e.message || e));
   await caducarPendientes(ahora).catch((e) => console.error("Caducar:", e.message || e));
   await avisosCambios(ahora);
   await avisosFallos(ahora).catch((e) => console.error("Fallos:", e.message || e));
