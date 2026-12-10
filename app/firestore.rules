@@ -174,6 +174,11 @@ service cloud.firestore {
       allow create, update: if aprobado() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
       allow delete: if isAdmin();
     }
+    // 🗂️ Registro de lo enviado a seguridad (lo escribe el robot; solo lo lee el administrador). Sin archivos.
+    match /enviados/{id} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
     // Firma dibujada para el Anexo A: cada uno la suya (con su nombre); la leen los del equipo para generar el Anexo.
     match /firmas/{id} {
       allow read: if dentro();
