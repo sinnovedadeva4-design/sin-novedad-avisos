@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10t",VERSION_TXT="10 dic";
+const VERSION="2026-12-10v",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2461,7 +2461,14 @@ async function leerPdf(file){
     if(red>3)out.dias[k].rojo.push("#"+idx);
   }
   // fills
-  filas.forEach((f,idx)=>{for(const c of cols){const [r,g,b]=px(c.x-colW*0.33,f.y-rowH*0.3);const col=colorCercano(r,g,b);if(col)out.dias[c.k].f["#"+idx]=col}});
+  // leyenda del propio PDF: cada cuadrante puede usar sus colores (p. ej. VAC. en naranja claro)
+  const LEG_PDF={"VAC.":"#ed7d31","VAC":"#ed7d31","A.P.":"#92d050","O.P.":"#808080","D.A.":"#f2f2f2","C.S.":"#4472c4","IT":"#f4a6a6","I.T.":"#f4a6a6"},leg=[];
+  const yMax=filas[filas.length-1].y+rowH*0.8;
+  for(const t of toks){const c=LEG_PDF[t.s.toUpperCase()];if(!c||t.y<yMax)continue;
+    const cand=[px(t.xa-5,t.y),px(t.xb+5,t.y),px(t.x,t.ya+1)].filter(([r,g,b])=>!(r>235&&g>235&&b>235)&&r+g+b>60);
+    if(cand.length)leg.push({c,rgb:cand[0]})}
+  const deLeyenda=(r,g,b)=>{let best=null,bd=48*48;for(const L of leg){const d=(L.rgb[0]-r)**2+(L.rgb[1]-g)**2+(L.rgb[2]-b)**2;if(d<bd){bd=d;best=L.c}}return best};
+  filas.forEach((f,idx)=>{for(const c of cols){const [r,g,b]=px(c.x-colW*0.33,f.y-rowH*0.3);const col=(r>232&&g>232&&b>232)?null:(deLeyenda(r,g,b)||colorCercano(r,g,b));if(col)out.dias[c.k].f["#"+idx]=col}});
   out.fuente="PDF";return out;
 }
 async function aBlob(img,sx,sw){const c=document.createElement("canvas");c.width=sw;c.height=img.height;c.getContext("2d").drawImage(img,sx,0,sw,img.height,0,0,sw,img.height);return await new Promise(r=>c.toBlob(r,"image/jpeg",0.92))}
@@ -2496,12 +2503,12 @@ Las fechas en formato AAAA-MM-DD. Incluye todas las filas de personas y todas la
 function emparejar(out){
   const usados=new Set(),nuevos=[];
   const keyOf=out.personas.map(p=>{
-    const n=normN(p.nombre),w=n.split(" ");
+    const rv=/\(\s*RV\s*\)/i.test(p.nombre),n=normN(String(p.nombre).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim()),w=n.split(" ");/* «(RV)» no es apellido */
     const pool=[...S.miembros,...(S.ex||[])];/* también los antiguos compañeros */
     let m=pool.find(k=>!usados.has(k)&&normN(full(k))===n);
     if(!m){const c=pool.filter(k=>!usados.has(k)&&w.includes(normN(String(k).replace(/·+$/,""))));if(c.length===1)m=c[0]}
     if(!m){let base=w.length>=3?w[w.length-2]:w[w.length-1];base=base.charAt(0)+base.slice(1).toLowerCase();let k=base,i=2;while(S.miembros.includes(k)||nuevos.some(x=>x.k===k))k=base+" "+(w[w.length-1]?.charAt(0)||i++);
-      const emp2=p.empleo.toLowerCase().replace(/^\w/,c=>c.toUpperCase()).replace(/ rv$/i," RV");nuevos.push({k,nombre:String(p.nombre).toUpperCase(),empleo:emp2});m=k}
+      let emp2=p.empleo.toLowerCase().replace(/^\w/,c=>c.toUpperCase()).replace(/ rv$/i," RV");if(rv&&!/ RV$/.test(emp2))emp2+=" RV";nuevos.push({k,nombre:String(p.nombre).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim().toUpperCase(),empleo:emp2});m=k}
     usados.add(m);return m});
   const dias={};
   for(const [k,d] of Object.entries(out.dias)){const s={},f={},rojo=[];
