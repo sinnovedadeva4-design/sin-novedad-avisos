@@ -550,21 +550,23 @@ const respuestas=()=>{if(!S.yo||S.obs)return [];const v=vistoResp();
 const respTxt=c=>{const d=c.diaSolicitante||c.diaOtro||(movsDe(c)[0]||{}).dia,quien=c.porAdmin&&c.estado==="aceptado"?"El administrador":c.otro;
   if(esTriple(c)&&c.estado==="aceptado")return `✅ Tu cambio a tres con ${c.otro} y ${c.tercero} está aceptado por todos`;
   return c.estado==="aceptado"?`✅ ${quien} ha aceptado tu cambio del ${medio(d)}`:`❌ ${c.rechazadoPor||c.otro} ha rechazado tu cambio del ${medio(d)}`};
-const avisados=new Set();
+const avisados=new Set((()=>{try{return JSON.parse(localStorage.getItem("cv_avisados")||"[]")}catch(e){return []}})());/* recordado: no repetir avisos al recargar o actualizar */
 async function notificarResp(){
   {let vis=[];try{vis=JSON.parse(lsGet("cv_celeb")||"[]")}catch(e){}
    const nuevo=respuestas().find(c=>c.estado==="aceptado"&&!vis.includes(c.id));
    if(nuevo){lsSet("cv_celeb",JSON.stringify([...vis,nuevo.id].slice(-60)));setTimeout(()=>celebrar(`¡${nuevo.otro||"Tu compañero"} ha aceptado tu cambio!`,subSeguridad()),600)}}
-  for(const c of respuestas()){if(avisados.has(c.id))continue;avisados.add(c.id);
+  for(const c of respuestas()){if(avisados.has(c.id))continue;avisados.add(c.id);lsSet("cv_avisados",JSON.stringify([...avisados].slice(-200)));
     try{if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker){const r=await navigator.serviceWorker.ready;
       await r.showNotification(c.estado==="aceptado"?"Cambio aceptado ✅":"Cambio rechazado ❌",{body:respTxt(c).replace(/^[✅❌] /,""),icon:"icons/icon-192.png",badge:"icons/icon-192.png",tag:"resp-"+c.id})}}catch(_){}}
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10j",VERSION_TXT="10 dic";
+const VERSION="2026-12-10l",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
-  if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];renderHdr()}}catch(e){}}
-async function actualizarApp(){toast("Actualizando…");try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update()}catch(e){}
+  if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
+    /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
+    if(performance.now()<10000&&!$("sheet").classList.contains("on"))actualizarApp(true)}}catch(e){}}
+async function actualizarApp(silencio){if(!silencio)toast("Actualizando…");try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update()}catch(e){}
   try{const c=await caches.keys();await Promise.all(c.filter(k=>k.startsWith("sin-novedad-v")).map(k=>caches.delete(k)))}catch(e){}location.reload()}
 function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("on"),2600)}
 
@@ -1259,7 +1261,7 @@ function renderHdr(){
   h+=S.yo?`<button class="mechip" data-a="tab" data-v="aj" title="Equipo">${av(S.yo)}<span>${esc(S.yo)}</span><span style="color:var(--tx3)">⚙</span></button>`:"";
   {const m=$("mbyo");if(m)m.innerHTML=S.yo?`<button class="mechip" data-a="tab" data-v="aj">${av(S.yo,24)}<span>${esc(S.yo)}</span></button>`:""}
   h+=`</div>`;
-  if(S.nuevaVersion)h+=`<button class="alert" data-a="actualizar" style="background:rgba(31,168,85,.15);border-color:#1fa855;color:inherit;cursor:pointer"><span style="font-size:20px">🔄</span><span class="grow"><b>Hay una versión nueva de la app.</b> Toca aquí para actualizar.</span><b style="color:#1fa855">Actualizar ›</b></button>`;
+  if(false)h+=`<button class="alert" data-a="actualizar" style="background:rgba(31,168,85,.15);border-color:#1fa855;color:inherit;cursor:pointer"><span style="font-size:20px">🔄</span><span class="grow"><b>Hay una versión nueva de la app.</b> Toca aquí para actualizar.</span><b style="color:#1fa855">Actualizar ›</b></button>`;
   if(navigator.onLine===false)h+=`<div class="alert" style="background:rgba(150,150,150,.14);border-color:rgba(150,150,150,.5);color:inherit">📴 <span><b>Sin conexión</b> · Ves el último cuadrante guardado. Lo que hagas se enviará al volver la cobertura.</span></div>`;
   {const nc=comunNuevos();if(nc.length&&S.tab!=="tab")h+=`<button class="alert" data-a="tab" data-v="tab" style="background:rgba(77,163,255,.13);border-color:#4da3ff;color:inherit"><span style="font-size:18px">📢</span><span><b>Nuevo comunicado</b> · ${esc(String(nc[0].titulo||nc[0].texto).replace(/\*\*/g,"").slice(0,60))}${String(nc[0].titulo||nc[0].texto).length>60?"…":""}</span><span style="margin-left:auto">›</span></button>`}
   h+=plazoHtml()+avisoHtml();
@@ -1776,9 +1778,14 @@ function genPlantilla(mesK){/* cuántas G e I por día: lo más habitual por dí
   const cnt={};for(const k of Object.keys(S.guardias)){if(k.slice(0,7)===mesK)continue;const s=Object.values(serv(k)),dw=parse(k).getDay(),g=s.filter(t=>t==="G").length,i=s.filter(t=>t==="I"||t==="I/E").length;if(!g)continue;(cnt[dw]=cnt[dw]||[]).push(g+"|"+i)}
   const moda=a=>{const m={};for(const x of a)m[x]=(m[x]||0)+1;return Object.entries(m).sort((x,y)=>y[1]-x[1])[0][0].split("|").map(Number)};
   const r={};for(let d=0;d<7;d++)r[d]=cnt[d]&&cnt[d].length?moda(cnt[d]):[3,1];return r}
-function generarCuadrante(mesK,gente,intentos){
-  const [y,m]=mesK.split("-").map(Number),n=new Date(y,m,0).getDate(),ks=[...Array(n)].map((_,i)=>`${mesK}-${pad(i+1)}`),pl=genPlantilla(mesK);
-  const prevK=addDays(ks[0],-1),prevG=new Set(Object.entries(serv(prevK)).filter(([,t])=>t==="G").map(([p])=>p));
+/* Quién tuvo guardia el último día del mes anterior (no puede entrar el día 1): del cuadrante cargado o marcado a mano */
+const genPrevG=mesK=>{const k=addDays(mesK+"-01",-1),g=Object.entries(serv(k)).filter(([,t])=>t==="G").map(([p])=>p);return g.length?{auto:true,g}:{auto:false,g:S.genPrevG||[]}};
+function generarCuadrante(mesK,gente,intentos,op){
+  op=op||{};
+  const [y,m]=mesK.split("-").map(Number),n=new Date(y,m,0).getDate(),ks=[...Array(n)].map((_,i)=>`${mesK}-${pad(i+1)}`),pl0=genPlantilla(mesK);
+  const pl={};for(let d=0;d<7;d++)pl[d]=op.nG?[op.nG,1]:pl0[d];/* guardias por día elegidas (+1 imaginaria) */
+  const prevK=addDays(ks[0],-1),prevG=new Set(genPrevG(mesK).g);
+  if(op.modo==="abajo"||op.modo==="arriba")return genEscalonado(ks,gente,pl,prevG,op.modo);
   const aus=(k,p)=>ausente(k,p),pesoDia=k=>(esFinde(k)||esFestivo(k)?1:0)+(esNavidad(k)?2:0);
   let mejor=null;
   for(let it=0;it<(intentos||40);it++){
@@ -1797,6 +1804,23 @@ function generarCuadrante(mesK,gente,intentos){
     const score=v(cG)*3+v(cF)*4+v(cI)+pen;
     if(!mejor||score<mejor.score)mejor={A,cG,cI,cF,score,ok,ks}}
   return mejor}
+/* Escalonado: el día 1 entra el más antiguo (↓) o el más moderno (↑) y se sigue en orden; quien no puede ese día (descanso tras guardia, ausencia) se queda el primero para el día siguiente */
+function genEscalonado(ks,gente,pl,prevG,modo){
+  const ord=gente.slice().sort((a,b)=>rango(a)-rango(b));if(modo==="arriba")ord.reverse();
+  let colaG=ord.slice(),colaI=ord.slice(Math.ceil(ord.length/2)).concat(ord.slice(0,Math.ceil(ord.length/2)));
+  const A={},cG={},cI={},cF={};for(const p of gente){cG[p]=0;cI[p]=0;cF[p]=0}
+  let ok=true,pen=0;const pesoDia=k=>(esFinde(k)||esFestivo(k)?1:0)+(esNavidad(k)?2:0);
+  ks.forEach((k,i)=>{const [nG,nI]=pl[parse(k).getDay()],ayerG=i?A[ks[i-1]].G:[...prevG],w=pesoDia(k);
+    const puede=p=>!ausente(k,p)&&!ayerG.includes(p);
+    const G=[];for(const p of colaG){if(G.length>=nG)break;if(puede(p))G.push(p)}
+    colaG=colaG.filter(p=>!G.includes(p)).concat(G);
+    const I=[];for(const p of colaI){if(I.length>=nI)break;if(puede(p)&&!G.includes(p))I.push(p)}
+    colaI=colaI.filter(p=>!I.includes(p)).concat(I);
+    if(G.length<nG||I.length<nI){ok=false;pen+=50}
+    for(const p of G){cG[p]++;cF[p]+=w}for(const p of I)cI[p]++;
+    A[k]={G:G.slice().sort((a,b)=>rango(a)-rango(b)),I}});
+  const v=o=>{const a=Object.values(o),mu=a.reduce((x,y)=>x+y,0)/a.length;return a.reduce((x,y)=>x+(y-mu)**2,0)};
+  return {A,cG,cI,cF,score:v(cG)*3+v(cF)*4+v(cI)+pen,ok,ks}}
 function sheetGenerador(){
   return ()=>{
     const ms=mesesConCuadrante(),sig=(()=>{const t=new Date();return key(new Date(t.getFullYear(),t.getMonth()+1,1)).slice(0,7)})();
@@ -1804,6 +1828,14 @@ function sheetGenerador(){
     const mesK=S.genMes||opciones[0],gente=S.genGente||S.miembros.filter(p=>!S.genFuera||!S.genFuera.includes(p));
     let h=`<h3 style="text-transform:none">🗓️ Generador de cuadrante</h3><p class="small muted" style="margin:2px 0 10px">Propone un cuadrante equilibrado: respeta el descanso tras guardia y reparte por igual guardias, fines de semana y festivos. El ★ es el más antiguo de cada guardia. <b>No cambia nada de la app</b>: es una propuesta que puedes descargar en PDF.</p>`;
     h+=`<div class="chips" style="margin-bottom:8px">${opciones.map(m=>`<button class="chip ${m===mesK?"sel":""}" data-a="genmes" data-v="${m}">${MESES[+m.slice(5)-1]} ${m.slice(0,4)}</button>`).join("")}</div>`;
+    {const nG=S.genN||3,modo=S.genModo||"abajo",pv=genPrevG(mesK),mAnt=MESES[(+mesK.slice(5)+10)%12];
+     const seg=(a,val,ops)=>`<div class="seg segw" style="margin:4px 0 10px">${ops.map(([v,t])=>`<button class="${val===v?"on":""}" data-a="${a}" data-v="${v}">${t}</button>`).join("")}</div>`;
+     h+=`<div class="small" style="font-weight:700;margin-top:6px">Guardias por día <span class="muted" style="font-weight:400">(+1 imaginaria)</span></div>`+seg("genn",String(nG),[["2","2 por día"],["3","3 por día"]]);
+     h+=`<div class="small" style="font-weight:700">Orden</div>`+seg("genmodo",modo,[["abajo","↓ Escalonado"],["arriba","↑ Escalonado"],["equil","⚖️ Equilibrado"]]);
+     h+=`<p class="small muted" style="margin:-4px 0 10px">${modo==="abajo"?"El día 1 entra el más antiguo y se sigue hacia abajo por antigüedad.":modo==="arriba"?"El día 1 entra el más moderno y se sigue hacia arriba por antigüedad.":"Reparte al azar buscando el máximo equilibrio de guardias, findes y festivos."} Siempre respeta el descanso tras guardia y las ausencias.</p>`;
+     h+=`<div class="small" style="font-weight:700">Guardia el último día de ${mAnt} <span class="muted" style="font-weight:400">(no pueden entrar el día 1)</span></div>`+
+       (pv.auto?`<p class="small" style="margin:4px 0 10px">${pv.g.map(esc).join(", ")} <span class="muted">· sacado del cuadrante de ${mAnt}</span></p>`
+       :`<p class="small muted" style="margin:2px 0 4px">No tengo cargado ${mAnt}: márcalos tú.</p><div class="chips" style="margin-bottom:10px">${S.miembros.map(p=>`<button class="chip ${(S.genPrevG||[]).includes(p)?"sel":""}" data-a="genprev" data-v="${esc(p)}">${esc(p)}</button>`).join("")}</div>`)}
     h+=`<details style="margin:4px 0 10px"><summary class="small" style="cursor:pointer;font-weight:700">👥 Quién entra (${gente.length}/${S.miembros.length})</summary><div class="chips" style="margin-top:6px">${S.miembros.map(p=>`<button class="chip ${gente.includes(p)?"sel":""}" data-a="genp" data-v="${esc(p)}">${esc(p)}</button>`).join("")}</div><p class="small muted">Las ausencias (vacaciones, permisos…) que ya estén en el cuadrante de ese mes se respetan solas.</p></details>`;
     const R=S.genRes&&S.genRes.mes===mesK?S.genRes.r:null;
     if(!R)return h+`<div class="btns"><button class="btn ok" data-a="gengo">⚙️ Generar propuesta</button><button class="btn" data-a="close">Cerrar</button></div>`;
@@ -3021,10 +3053,13 @@ document.addEventListener("click",async e=>{
     case "encx":{const o=(S._enc||[])[+v];if(!o)break;const c=JSON.parse(JSON.stringify(o.c));if(esTriple(c)&&!c.acepta)c.acepta={[c.otro]:false,[c.tercero]:false};pendingCambio=c;openSheet(sheetConfirm(pendingCambio));break}
     case "bolsax":{const o=(S._bolsa||[])[+v];if(!o)break;const c=paraMiBolsa(o);if(!valido(c)||!movsOk(c)){toast("Ya no encaja: el cuadrante ha cambiado");render();break}pendingCambio=c;openSheet(sheetConfirm(pendingCambio));break}
     case "gen":if(S.isOwner){S.genRes=null;openSheet(sheetGenerador())}break;
-    case "genmes":S.genMes=v;S.genRes=null;refreshSheet();break;
+    case "genmes":S.genMes=v;S.genRes=null;S.genPrevG=[];refreshSheet();break;
+    case "genn":S.genN=+v;S.genRes=null;refreshSheet();break;
+    case "genmodo":S.genModo=v;S.genRes=null;refreshSheet();break;
+    case "genprev":{const f=new Set(S.genPrevG||[]);f.has(v)?f.delete(v):f.add(v);S.genPrevG=[...f];S.genRes=null;refreshSheet();break}
     case "genp":{const f=new Set(S.genFuera||[]);f.has(v)?f.delete(v):f.add(v);S.genFuera=[...f];S.genGente=null;S.genRes=null;refreshSheet();break}
     case "gengo":{const ms=mesesConCuadrante(),t=new Date(),sig=key(new Date(t.getFullYear(),t.getMonth()+1,1)).slice(0,7);const mesK=S.genMes||[...new Set([sig,...ms.filter(m=>m>=hoy().slice(0,7))])].sort()[0];
-      const gente=S.miembros.filter(p=>!(S.genFuera||[]).includes(p));toast("Generando…");await new Promise(r=>setTimeout(r,30));S.genRes={mes:mesK,gente,r:generarCuadrante(mesK,gente,60)};S.genMes=mesK;refreshSheet();break}
+      const gente=S.miembros.filter(p=>!(S.genFuera||[]).includes(p));toast("Generando…");await new Promise(r=>setTimeout(r,30));S.genRes={mes:mesK,gente,r:generarCuadrante(mesK,gente,60,{nG:S.genN||3,modo:S.genModo||"abajo"})};S.genMes=mesK;refreshSheet();break}
     case "genxlsx":await genExcel();break;
     case "genpdf":await genPDF();break;
     case "hoyserv":openSheet(sheetHoyServ(v||hoy()));break;
@@ -3196,7 +3231,7 @@ async function apuntarVersion(){try{if(!S.uid||!S.yo||lsGet("cv_ver_ok")===VERSI
   lsSet("cv_ver_ok",VERSION+S.uid)}catch(e){}}
 setTimeout(apuntarVersion,8000);
 setTimeout(comprobarVersion,6000);setInterval(comprobarVersion,10*60*1000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")comprobarVersion()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")comprobarVersion();else if(S.nuevaVersion)actualizarApp(true)});
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
