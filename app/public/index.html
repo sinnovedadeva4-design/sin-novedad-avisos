@@ -561,7 +561,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10l",VERSION_TXT="10 dic";
+const VERSION="2026-12-10n",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -799,7 +799,7 @@ async function anexoDocs(c,firmasExtra){
   const firmas={};try{const q=await S.db.collection("firmas").get();q.docs.forEach(d=>{const v=d.data()||{};if(v.nombre&&/^data:image\/png;base64,/.test(v.png||""))firmas[v.nombre]=v.png})}catch(e){}
   Object.assign(firmas,firmasExtra||{});
   const png=p=>{const bin=atob(firmas[p].split(",")[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
-  const dibujo=(r,x,id)=>`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251700000+id}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>${x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>198000</wp:posOffset></wp:positionV><wp:extent cx="1620000" cy="540000"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="${5000+id}" name="Firma ${id}"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="firma.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${r}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1620000" cy="540000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`;
+  const dibujo=(r,x,id)=>`<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251700000+id}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>${x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>180000</wp:posOffset></wp:positionV><wp:extent cx="1980000" cy="660000"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="${5000+id}" name="Firma ${id}"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="firma.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${r}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1980000" cy="660000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`;
   const t=v=>`<w:t xml:space="preserve">${xesc(v)}</w:t>`;
   const comp=async (base,txt)=>{const raw=new TextEncoder().encode(txt);
     if(typeof CompressionStream!=="undefined"){const z=await pasarStream(raw,new CompressionStream("deflate-raw"));return {...base,method:8,crc:crc32(raw),cs:z.length,us:raw.length,data:z}}
@@ -812,7 +812,7 @@ async function anexoDocs(c,firmasExtra){
     const media=[];let rels=rels0;
     const r1=firmas[h.p1]?"rIdFirma1":null,r2=firmas[h.p2]?"rIdFirma2":null;
     if(r1||r2){const k=x.lastIndexOf("</w:pPr>",x.indexOf("<w:t>(Firma)</w:t>"))+8;
-      x=x.slice(0,k)+(r1?dibujo(r1,180000,1):"")+(r2?dibujo(r2,3960000,2):"")+x.slice(k);
+      x=x.slice(0,k)+(r1?dibujo(r1,0,1):"")+(r2?dibujo(r2,3780000,2):"")+x.slice(k);
       for(const [r,p] of [[r1,h.p1],[r2,h.p2]])if(r){const u=png(p);media.push({name:`word/media/${r}.png`,method:0,crc:crc32(u),cs:u.length,us:u.length,data:u});
         rels=rels.replace("</Relationships>",`<Relationship Id="${r}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${r}.png"/></Relationships>`)}}
     const nd=await comp(D,x),nr=media.length?await comp(R,rels):R;
@@ -831,10 +831,10 @@ let FIRMA=[];
 /* Antes de pedir o aceptar un cambio: si aún no tienes firma, la app te la pide (para el Anexo A) */
 function conFirma(cont){if(S.miFirma||!S.anexo||S.firmaDig||!S.uid){cont();return}S._trasFirma=cont;FIRMA=[];openSheet(sheetFirma);setTimeout(initFirma,30)}
 function sheetFirma(){const tras=!!S._trasFirma;return `<h3 style="text-transform:none">✍️ ${tras?"Tu firma para el Anexo A":"Dibuja tu firma"}</h3><p class="small muted">${tras?"Para seguir, firma aquí con el dedo: va en la solicitud (Anexo A) que se envía a seguridad. Se queda guardada en tus ajustes y no te la volverá a pedir.":"Con el dedo, dentro del recuadro. Gira el móvil si necesitas más espacio."}</p>
-  <canvas id="firmacv" width="900" height="300" style="width:100%;aspect-ratio:3/1;background:#fff;border-radius:12px;touch-action:none;display:block;border:2px dashed #9aa"></canvas>
+  <canvas id="firmacv" width="1000" height="560" style="width:100%;aspect-ratio:1000/560;min-height:220px;max-height:62vh;background:#fff;border-radius:14px;touch-action:none;display:block;border:2px dashed #9aa"></canvas><div class="small muted" style="text-align:center;margin-top:4px">Firma en grande, ocupando el recuadro: luego se ajusta sola al documento.</div>
   <div class="btns"><button class="btn pri" data-a="guardafirma">${tras?"Guardar y seguir":"Guardar"}</button><button class="btn" data-a="borrafirma">Borrar</button><button class="btn" data-a="close">Cancelar</button></div>
   <p class="small muted">Solo se usa para ponerla en los Anexos A de los cambios en los que participas. Puedes quitarla cuando quieras.</p>`}
-function pintarFirma(cv){const g=cv.getContext("2d");g.clearRect(0,0,cv.width,cv.height);g.strokeStyle="#0b2a6b";g.lineWidth=7;g.lineCap="round";g.lineJoin="round";
+function pintarFirma(cv){const g=cv.getContext("2d");g.clearRect(0,0,cv.width,cv.height);g.strokeStyle="#0b2a6b";g.lineWidth=8;g.lineCap="round";g.lineJoin="round";
   for(const t of FIRMA){g.beginPath();t.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));if(t.length===1)g.lineTo(t[0].x+.1,t[0].y);g.stroke()}}
 function initFirma(){const cv=$("firmacv");if(!cv||cv.dataset.ok)return;cv.dataset.ok=1;pintarFirma(cv);let t=null;
   const pt=e=>{const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
@@ -2228,7 +2228,7 @@ async function leerPdf(file){
   if(!hdr)throw new Error("No encuentro la fila con los números de los días.");
   // months from title text
   const txt=toks.map(t=>t.s).join(" ").toUpperCase();
-  const found=[];const mre=new RegExp("("+MESES_U.join("|")+")\\s+(\\d{4})","g");let mm;
+  const found=[];const mre=new RegExp("("+MESES_U.join("|")+")(?:\\s+[A-ZÁÉÍÓÚÑ.()]+){0,3}\\s+(\\d{4})","g");/* admite «SEPTIEMBRE CAMBIOS 2026» */let mm;
   while((mm=mre.exec(txt)))found.push({m:MESES_U.indexOf(mm[1]),y:+mm[2]});
   if(!found.length)throw new Error("No encuentro el mes y el año en el título.");
   let y=found[0].y,mo=found[0].m,prev=0;
@@ -2295,8 +2295,9 @@ function emparejar(out){
   const usados=new Set(),nuevos=[];
   const keyOf=out.personas.map(p=>{
     const n=normN(p.nombre),w=n.split(" ");
-    let m=S.miembros.find(k=>!usados.has(k)&&normN(full(k))===n);
-    if(!m){const c=S.miembros.filter(k=>!usados.has(k)&&w.includes(normN(k)));if(c.length===1)m=c[0]}
+    const pool=[...S.miembros,...(S.ex||[])];/* también los antiguos compañeros */
+    let m=pool.find(k=>!usados.has(k)&&normN(full(k))===n);
+    if(!m){const c=pool.filter(k=>!usados.has(k)&&w.includes(normN(String(k).replace(/·+$/,""))));if(c.length===1)m=c[0]}
     if(!m){let base=w.length>=3?w[w.length-2]:w[w.length-1];base=base.charAt(0)+base.slice(1).toLowerCase();let k=base,i=2;while(S.miembros.includes(k)||nuevos.some(x=>x.k===k))k=base+" "+(w[w.length-1]?.charAt(0)||i++);
       const emp2=p.empleo.toLowerCase().replace(/^\w/,c=>c.toUpperCase()).replace(/ rv$/i," RV");nuevos.push({k,nombre:String(p.nombre).toUpperCase(),empleo:emp2});m=k}
     usados.add(m);return m});
@@ -2320,7 +2321,9 @@ function previewImport(){
   const pers=[...new Set(D.keyOf)];
   let h=`<h3 style="text-transform:none">📥 Revisa antes de guardar</h3>
   <div class="small muted" style="margin:4px 0 10px">Leído del ${D.fuente} · ${meses.map(m=>MESES[+m.slice(5)-1]+" "+m.slice(0,4)).join(", ")} · ${ks.length} días · ${pers.length} personas · ${nServ} servicios</div>`;
-  if(D.nuevos.length)h+=`<div class="warn" style="background:var(--pendBg);border-color:rgba(242,194,48,.45);color:var(--khaki2)">👤 Compañeros nuevos que se añadirán: ${D.nuevos.map(n=>`<b>${esc(n.k)}</b> (${esc(n.nombre)})`).join(", ")}</div>`;
+  if(D.nuevos.length){const pasado=Object.keys(D.dias).sort()[0]<hoy().slice(0,7)+"-01";
+    h+=`<div class="warn" style="background:var(--pendBg);border-color:rgba(242,194,48,.45);color:var(--khaki2)">👤 Personas que no están en la app: ${D.nuevos.map(n=>`<b>${esc(n.k)}</b> (${esc(n.nombre)})`).join(", ")}
+    <label class="row small" style="gap:8px;margin-top:8px;color:inherit"><input type="checkbox" id="impexpdf" ${pasado?"checked":""}> Añadirlos como <b>antiguos compañeros</b> (se ven en este mes pero no cuentan en el equipo actual)</label></div>`}
   if(existen)h+=`<div class="warn">♻️ ${existen} días ya estaban cargados: se sustituirán por este cuadrante${pend?` y se anularán ${pend} solicitud${pend>1?"es":""} pendiente${pend>1?"s":""} de esos días`:""}.</div>`;
   if(raros.length)h+=`<div class="warn">⚠️ Revisa estos días, tienen un número raro de guardias: ${raros.map(corto).join(", ")}</div>`;
   if(D.fuente==="foto")h+=`<p class="small muted">Leído de una foto: revisa bien las letras y los colores. Luego puedes corregir cualquier día.</p>`;
@@ -2346,9 +2349,11 @@ async function importar(file){
 async function guardarImport(){
   const D=S.imp.data,ks=Object.keys(D.dias).sort();
   const cb=$("imprj");if(!(cb&&cb.checked))for(const k of ks)D.dias[k].rojo=[];
+  const comoEx=!!($("impexpdf")&&$("impexpdf").checked);
   S.imp={...S.imp,estado:"guardando",prog:"Preparando…"};refreshSheet();
   try{
-    if(D.nuevos.length){const det={...S.detalle};for(const n of D.nuevos)det[n.k]={nombre:n.nombre,empleo:n.empleo};await S.db.doc("app/config").set({miembros:[...S.miembros,...D.nuevos.map(n=>n.k)],detalle:det,horas:S.horas||{G:24,I:0},ex:S.ex||[]})}
+    if(D.nuevos.length){const det={...S.detalle};for(const n of D.nuevos)det[n.k]={nombre:n.nombre,empleo:n.empleo,...(comoEx?{ex:true}:{})};
+      await S.db.doc("app/config").set({miembros:comoEx?S.miembros:[...S.miembros,...D.nuevos.map(n=>n.k)],detalle:det,horas:S.horas||{G:24,I:0},ex:comoEx?[...new Set([...(S.ex||[]),...D.nuevos.map(n=>n.k)])]:(S.ex||[])})}
     let i=0;for(const k of ks){i++;S.imp.prog=`Guardando día ${i} de ${ks.length}…`;refreshSheet();const d=D.dias[k];await S.db.doc("guardias/"+k).set({s:d.s,f:d.f,rojo:d.rojo,cambiados:[],busca:buscaQueda(k,d.s),...(day(k).nota?{nota:day(k).nota}:{})});await S.db.doc("original/"+k).set({s:d.s,f:d.f,rojo:d.rojo,fuente:D.fuente||"",fecha:new Date().toISOString()})}
     for(const c of pendientes().filter(c=>movsDe(c).some(m=>ks.includes(m.dia))))await S.db.doc("cambios/"+c.id).update({estado:"anulado",resuelto:new Date().toISOString()});
     const meses=[...new Set(ks.map(k=>k.slice(0,7)))];
