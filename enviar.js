@@ -343,6 +343,14 @@ async function enviarCorreos() {
         ...(jd ? { justi: { ...(c.data().justi || {}), enviado: true } } : {}) });
       await A.borrar(); await d.ref.delete(); ENVIADOS++;
       console.log("✔ Correo a la oficina enviado:", x.asunto, nAnexos ? `(con ${nAnexos} Anexo A)` : "(sin Anexo A)");
+      // 🗂️ Registro para el administrador: solo datos y nombres de los adjuntos (los archivos no se guardan)
+      const cd = c.data(), M = movsDe(cd), gente = [...new Set(M.flatMap((m) => [m.sale, m.entra]).filter(Boolean))];
+      await db.doc("enviados/" + (x.cambio || d.id)).set({ fecha: new Date().toISOString(), asunto: String(x.asunto || ""), para: OFICINA,
+        participantes: gente, dias: [...new Set(M.map((m) => m.dia))].sort(), adjuntos: adj.map((a) => a.filename), justificante: !!jd,
+        firmaDigital: !!x.firmados, motivo: String(cd.nota || "").slice(0, 200) }).catch((e) => console.error("Registro:", e.message));
+      // 📄 Aviso a los implicados: ya está en seguridad
+      const diasTxt = unir([...new Set(M.map((m) => m.dia))].sort().map(fechaTxt));
+      for (const p of gente) await enviarA(p, "📄 Anexo A enviado a seguridad", `Tu cambio del ${diasTxt} ya está en la oficina de seguridad${nAnexos ? ", con la solicitud firmada" : ""}. No tienes que hacer nada más.`).catch(() => 0);
     } catch (e) {
       const n = (x.intentos || 0) + 1, m = String(e && e.message || e).slice(0, 200);
       console.error("Correo a la oficina:", m);
@@ -362,7 +370,41 @@ async function limpiarJustificantes(ahora) {
   }
 }
 
-const VERSION_ROBOT = "10-dic-c";
+// ⏳ Último día para aceptar: si mañana el cambio ya no cumple las 48 h, se avisa hoy a quien le falta aceptar (una vez).
+async function recordarCaducar(ahora) {
+  const hora = Number(fmt(ahora, { hour: "2-digit", hour12: false }));
+  if (hora < 10 || hora > 21) return;
+  const hoyK = fmt(ahora, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const d2 = new Date(hoyK + "T12:00:00Z"); d2.setUTCDate(d2.getUTCDate() + 2); const lim = d2.toISOString().slice(0, 10);
+  const q = await db.collection("cambios").where("estado", "==", "pendiente").get();
+  for (const d of q.docs) {
+    const c = d.data(); if (c.recordado) continue;
+    const dias = movsDe(c).map((m) => m.dia).filter(Boolean).sort();
+    if (!dias.length || dias[0] !== lim) continue;
+    const faltan = [c.otro, c.tercero].filter((p) => p && !(c.acepta || {})[p]);
+    for (const p of faltan) await enviarA(p, "⏳ Último día para aceptar un cambio", `${c.solicita} te pidió un cambio para el ${fechaTxt(dias[0])}. Si no lo aceptas hoy, caduca (48 h de antelación).`).catch(() => 0);
+    await d.ref.update({ recordado: true });
+    console.log("✔ Recordatorio de caducidad:", d.id, faltan.join(", "));
+  }
+}
+// 🔏 Firma digital: avisa a quien le toca firmar (y al administrador cuando falta el comandante). Una vez por persona.
+async function avisosFirma() {
+  const q = await db.collection("cambios").where("estado", "==", "aceptado").get();
+  let adminNombre = null;
+  for (const d of q.docs) {
+    const c = d.data(), f = c.fd; if (!f || f.fin) continue;
+    const av = f.avisados || [], faltan = (f.firmantes || []).filter((p) => !(f.hechos || []).includes(p)), nuevos = [];
+    for (const p of faltan) if (!av.includes(p)) { await enviarA(p, "🔏 Te toca firmar el Anexo A", "Abre la app: en Mis días tienes el PDF para firmar con AutoFirma.").catch(() => 0); nuevos.push(p); }
+    if (!faltan.length && !f.mando && !av.includes("__mando")) {
+      if (adminNombre === null) { const ap = await db.collection("aprobados").where("email", "==", ADMIN_EMAIL).get(); adminNombre = ap.empty ? "" : (ap.docs[0].data().nombre || ""); }
+      if (adminNombre) await enviarA(adminNombre, "🔏 Falta la firma del comandante", "Los compañeros ya han firmado un Anexo A. Descárgalo en la app para que lo firme el comandante.").catch(() => 0);
+      nuevos.push("__mando");
+    }
+    if (nuevos.length) await d.ref.update({ "fd.avisados": [...av, ...nuevos] });
+  }
+}
+
+const VERSION_ROBOT = "10-dic-d";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
@@ -379,6 +421,8 @@ async function main() {
   await enviarCorreos().catch((e) => console.error("Correos:", e.message || e));
   await limpiarJustificantes(ahora).catch((e) => console.error("Justificantes:", e.message || e));
   await caducarPendientes(ahora).catch((e) => console.error("Caducar:", e.message || e));
+  await recordarCaducar(ahora).catch((e) => console.error("Recordatorio:", e.message || e));
+  await avisosFirma().catch((e) => console.error("Firma digital:", e.message || e));
   await avisosCambios(ahora);
   await avisosFallos(ahora).catch((e) => console.error("Fallos:", e.message || e));
   await avisoPublicado(ahora).catch((e) => console.error("Publicado:", e.message || e));
