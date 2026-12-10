@@ -561,7 +561,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10n",VERSION_TXT="10 dic";
+const VERSION="2026-12-10o",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1527,9 +1527,10 @@ const GUIA=[
  ["🪖","Bienvenido a Sin Novedad","Aquí ves el cuadrante de la Guardia de Seguridad siempre al día y gestionas los cambios con los compañeros, sin papeles ni mensajes perdidos.<br><br>El cuadrante oficial manda: esta app registra los cambios acordados y los manda a la oficina de seguridad."],
  ["📅","Tu cuadrante y tus días","<b>Cuadrante</b>: el mes entero. Toca un día para ver quién entra y desliza a los lados en la vista Mes para cambiar de mes.<br><br>🟩 <b>Verde</b>: tus guardias.<br>🟦 <b>Azul discontinuo «TÚ ☾»</b>: tus imaginarias.<br>⬜ <b>Blanco «HOY»</b>: el día de hoy.<br><br>🛡️ <b>Hoy</b>: quién está hoy de servicio, para compartir por WhatsApp."],
  ["🔔","Activa los avisos","Te avisará la víspera de cada servicio, cuando te pidan un cambio y cuando te acepten o rechacen uno.<br><br><span class='small muted'>En iPhone, primero instala la app: Compartir → «Añadir a pantalla de inicio», y ábrela desde el icono.</span>@@AVISOS@@"],
- ["🧠","Encuéntrame un cambio","¿Quieres soltar un servicio? Ábrelo y pulsa <b>🧠 Encuéntrame un cambio</b>: la app mira a todo el equipo y te enseña todas las opciones que cumplen el descanso.<br><br>Con un toque se envía la solicitud. ⭐ = al otro le viene bien.<br><br>⚠️ Guardia solo por guardia e imaginaria solo por imaginaria."],
- ["🔁","Bolsa de cambios","Marca en tus días <b>🔄 Busco cambio</b> o <b>🏖️ Quiero librar este día</b>.<br><br>La app cruza lo de todos y, si lo tuyo encaja con lo de otro, os avisa a los dos: «¡Hay cambios que te encajan!»."],
- ["✅","Cuando se acepta","El cuadrante se actualiza solo (⇄), la oficina de seguridad recibe el correo automáticamente y a quien lo pidió le llega el aviso.<br><br>📢 Los <b>comunicados</b> del mando salen en el Tablón: pulsa <b>✅ Enterado</b> al leerlos.<br><br>Para cualquier duda, habla con Romero. ¡Sin novedad! 🫡"]
+ ["🧠","Encuéntrame un cambio","En <b>Mis días</b> tienes el botón <b>🔄 Pedir un cambio</b>. ¿No sabes con quién? Abre el servicio y pulsa <b>🧠 Encuéntrame un cambio</b>: la app mira a todo el equipo y te enseña todas las opciones que cumplen el descanso.<br><br>Con un toque se envía la solicitud. ⭐ = al otro le viene bien.<br><br>⚠️ Guardia solo por guardia e imaginaria solo por imaginaria."],
+ ["📄","Cambios justificados","⏱️ Los cambios se piden con <b>48 horas de antelación</b> como mínimo.<br><br>📝 El <b>motivo es obligatorio</b>: va en la solicitud oficial (Anexo A). Si es por causa médica, examen oficial…, adjunta el <b>📎 justificante</b> (foto o PDF): solo lo ven el administrador y seguridad.<br><br>✍️ La primera vez que pidas o aceptes un cambio, la app te pide <b>firmar con el dedo</b>. Se guarda y no te la vuelve a pedir.<br><br>🔒 Con el plazo cerrado también se puede, siempre justificado."],
+ ["🔁","Bolsa de cambios","Marca en tus días <b>🔄 Busco cambio</b> o <b>🏖️ Quiero librar este día</b>.<br><br>La app cruza lo de todos y, si lo tuyo encaja con lo de otro, os avisa a los dos. Lo ves en <b>Tablón → Encajan</b>."],
+ ["✅","Cuando se acepta","El cuadrante se actualiza solo (⇄) y la app rellena la <b>solicitud (Anexo A)</b> con vuestras firmas y la envía sola a la oficina de seguridad. Os llega un aviso cuando ya está enviada: <b>no tenéis que hacer nada más</b>.<br><br>⏳ Si te piden un cambio y no lo aceptas, el último día te llega un recordatorio antes de que caduque.<br><br>📢 Los <b>avisos</b> del mando salen en el Tablón: pulsa <b>✅ Enterado</b> al leerlos.<br><br>Para cualquier duda, habla con Romero. ¡Sin novedad! 🫡"]
 ];
 function sheetGuia(){return()=>{const i=Math.max(0,Math.min(GUIA.length-1,S.guiaI||0)),[ic,t,x0]=GUIA[i];
   const x=x0.replace("@@AVISOS@@",window.PUSH&&PUSH.activo?`<div class="card" style="margin-top:12px;text-align:center;color:var(--ok,#1fa855)">✅ Ya tienes los avisos activados</div>`:window.PUSH&&PUSH.disponible?`<div class="btns" style="margin-top:12px"><button class="btn ok" data-a="guiaav">🔔 Activar avisos ahora</button></div>`:"");
@@ -1960,7 +1961,7 @@ async function restaurarCopia(file){
   openSheet(()=>`<h3 style="text-transform:none">♻️ Restaurar copia</h3><p class="small muted">Copia del <b>${esc(fecha)}</b>: ${cnt("guardias")} días de cuadrante, ${cnt("cambios")} cambios, ${cnt("aprobados")} cuentas con acceso, ${cnt("tel")} móviles${cnt("comunicados")?`, ${cnt("comunicados")} comunicados`:""}.</p><div class="warn">Se sobrescribe lo que haya ahora con lo de la copia. Lo que se creó después de la copia (cambios nuevos, días nuevos) <b>se queda</b>, salvo que marques la casilla.</div><label class="row small" style="gap:8px;margin:10px 0"><input type="checkbox" id="restlimpio"> Dejarlo exactamente como en la copia (borra lo que no esté en ella)</label><div class="btns"><button class="btn no" data-a="restgo">Restaurar</button><button class="btn" data-a="close">Cancelar</button></div>`)}
 async function restaurarGo(){
   const d=S.restaurar;if(!d||!S.isOwner)return;const limpio=$("restlimpio")&&$("restlimpio").checked;closeSheet();toast("Restaurando… no cierres la app");
-  const ORDEN=["app","guardias","original","oficial","libres","cambios","aprobados","tel","log","comunicados"];/* las solicitudes de acceso no se restauran: cada uno la vuelve a pedir */let n=0,err=0;
+  const ORDEN=["app","guardias","original","oficial","libres","cambios","aprobados","tel","log","comunicados","firmas","enviados"];/* las solicitudes de acceso no se restauran: cada uno la vuelve a pedir */let n=0,err=0;
   for(const c of ORDEN){const docs=d.colecciones[c];if(!docs)continue;
     if(limpio){try{const q=await S.db.collection(c).get();for(const x of q.docs)if(!(x.id in docs)&&!(c==="aprobados"&&x.id===S.uid)){await S.db.collection(c).doc(x.id).delete().catch(()=>err++)}}catch(e){err++}}
     for(const [id,v] of Object.entries(docs)){try{await S.db.collection(c).doc(id).set(v);n++}catch(e){err++}}}
@@ -2474,6 +2475,23 @@ function vHoras(){
   return h;
 }
 function mesesConDatos(){return [...new Set(Object.keys(S.guardias).map(k=>k.slice(0,7)))].sort().reverse()}
+/* 🗂️ Registro de lo enviado a seguridad (solo el administrador): datos y nombres de adjuntos, nunca los archivos */
+const archSeg=()=>`<div class="seg segw" style="margin:4px 0 12px"><button class="${S.archT==="env"?"":"on"}" data-a="archt" data-v="">Cuadrantes</button><button class="${S.archT==="env"?"on":""}" data-a="archt" data-v="env">Enviado a seguridad</button></div>`;
+let _env=null,_envT=0;
+function vEnviados(){
+  if(Date.now()-_envT>30000){_envT=Date.now();S.db.collection("enviados").get().then(q=>{_env=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));if(S.tab==="arc")render()}).catch(()=>{_env=[];if(S.tab==="arc")render()})}
+  let h=`<p class="small muted" style="margin-top:-4px">Lo que el robot ha mandado a la oficina de seguridad. Por privacidad solo se guardan los datos y el nombre de los adjuntos; los archivos están en el Gmail del robot (Enviados).</p>`;
+  if(!_env)return h+`<div class="loading">Cargando…</div>`;
+  if(!_env.length)return h+`<div class="emptyst"><div class="e">📨</div>Todavía no se ha enviado nada desde que existe este registro.</div>`;
+  let mesAnt="";
+  for(const e of _env){const f=new Date(e.fecha),mk=e.fecha.slice(0,7);
+    if(mk!==mesAnt){mesAnt=mk;h+=`<div class="sec">${MESES[f.getMonth()]} ${f.getFullYear()}</div>`}
+    h+=`<div class="card" style="padding:11px 13px"><div class="row small muted" style="gap:6px"><span class="grow">📨 ${f.toLocaleDateString("es-ES",{day:"numeric",month:"short"})} · ${f.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</span>${e.firmaDigital?'<span class="tl-chip b">🔏 Firma digital</span>':""}${e.justificante?'<span class="tl-chip p">📎 Justificante</span>':""}</div>
+      <div style="font-weight:800;margin:4px 0 2px">${esc(e.asunto||"Cambio de servicio")}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${(e.participantes||[]).map(p=>`<span class="row small" style="gap:4px">${av(p,20)}<b>${esc(p)}</b></span>`).join('<span class="muted">⇄</span>')}</div>
+      <div class="small muted" style="margin-top:4px">Días: ${(e.dias||[]).map(d=>esc(medio(d))).join(", ")}${e.motivo?` · Motivo: ${esc(e.motivo)}`:""}</div>
+      ${(e.adjuntos||[]).length?`<div class="tl-chips" style="margin-top:6px">${e.adjuntos.map(n=>`<span class="tl-chip">📄 ${esc(n)}</span>`).join("")}</div>`:""}</div>`}
+  return h}
 function vArchivo(){
   const cur=hoy().slice(0,7);
   if(S.arch){
@@ -2485,7 +2503,9 @@ function vArchivo(){
     return h+`<div class="sec">Conteo del mes</div>`+tablaResumen(r,`${MESES[m-1][0].toUpperCase()+MESES[m-1].slice(1)} ${y}`);
   }
   const ms=mesesConDatos();
+  if(S.archT==="env"&&S.isOwner)return `<div class="mnav"><h2>Archivo</h2></div>`+archSeg()+vEnviados();
   let h=`<div class="mnav"><h2>Archivo</h2><span class="small muted">${ms.length} mes${ms.length===1?"":"es"}</span></div><p class="small muted" style="margin-top:-4px">Todos los cuadrantes guardados, con sus guardias y horas. Toca uno para verlo.</p>`;
+  if(S.isOwner)h=h.replace(/(<\/div>)(<p class="small muted")/,"$1"+archSeg()+"$2");
   if(!ms.length)return h+`<div class="emptyst">Aún no hay cuadrantes.</div>`;
   let lastY="";
   for(const mm of ms){const [y,m]=mm.split("-").map(Number);
@@ -2546,7 +2566,7 @@ function vEquipo(){
   let h=`<div class="mnav"><h2>Equipo</h2><span class="small muted">${S.miembros.length} personas</span></div>`;
   h+=`<div class="sec">Tú</div><div class="opt">${av(S.yo)}<div class="grow">${esc(full(S.yo))}<div class="sub">🔒 ${esc(S.email||"")}${S.isOwner?" · Administrador":""}</div></div></div>`;
   {const tm=document.documentElement.dataset.theme==="light"?"light":"dark";
-  h+=`<button class="opt" data-a="guia" data-v="0" style="margin-top:10px"><span style="font-size:22px">❓</span><div class="grow"><b>Cómo funciona</b><div class="sub">Guía rápida de la app en 7 pasos</div></div>›</button>`;
+  h+=`<button class="opt" data-a="guia" data-v="0" style="margin-top:10px"><span style="font-size:22px">❓</span><div class="grow"><b>Cómo funciona</b><div class="sub">Guía rápida: cómo funciona y las normas de los cambios</div></div>›</button>`;
   {const H0=h;h="";
   h+=`<div class="temas"><button class="${tm==="dark"?"on":""}" data-a="tema" data-v="dark">🌙 Oscuro</button><button class="${tm==="light"?"on":""}" data-a="tema" data-v="light">☀️ Claro</button></div>`;
   {const g=document.documentElement.dataset.letra==="g";h+=`<div class="temas" style="margin-top:8px"><button class="${g?"":"on"}" data-a="letra" data-v="n">Aa Letra normal</button><button class="${g?"on":""}" data-a="letra" data-v="g" style="font-size:17px">Aa Letra grande</button></div>`}
@@ -2952,6 +2972,7 @@ document.addEventListener("click",async e=>{
     case "fddesc":fdDescargar(v);break;
     case "fdayuda":openSheet(sheetFdAyuda);break;
     case "pruebapdf":{const r=await pruebaAnexo(false,true);if(r)toast(r);break}
+    case "archt":S.archT=v||null;S.arch=null;render();scrollTo(0,0);break;
     case "balt":S.balT=v;render();scrollTo(0,0);break;
     case "tabt":S.tabT=v;render();scrollTo(0,0);break;
     case "pedircambio":openSheet(sheetPedirDia);break;
@@ -3036,7 +3057,7 @@ document.addEventListener("click",async e=>{
       toast("Abre el archivo descargado para añadirlo al calendario");break}
     case "copia":{if(!S.isOwner)break;toast("Preparando copia…");
       try{const out={formato:"sin-novedad-copia-v1",fecha:new Date().toISOString(),colecciones:{}};
-        for(const c of ["app","guardias","original","cambios","oficial","libres","aprobados","solicitudes","tel","log","comunicados"]){const q=await S.db.collection(c).get();out.colecciones[c]={};q.docs.forEach(d=>{out.colecciones[c][d.id]=d.data()})}
+        for(const c of ["app","guardias","original","cambios","oficial","libres","aprobados","solicitudes","tel","log","comunicados","enviados"]){const q=await S.db.collection(c).get();out.colecciones[c]={};q.docs.forEach(d=>{out.colecciones[c][d.id]=d.data()})}
         const u=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:"application/json"})),a2=document.createElement("a");a2.href=u;a2.download=`copia-sin-novedad-${hoy()}.json`;document.body.appendChild(a2);a2.click();a2.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);toast("Copia descargada 💾")}
       catch(e){toast("No se pudo hacer la copia")}break}
     case "triadd":case "triquita":{if(!pendingCambio||!esTriple(pendingCambio))break;const n=$("nota");if(n)pendingCambio.nota=n.value.trim().slice(0,200);
