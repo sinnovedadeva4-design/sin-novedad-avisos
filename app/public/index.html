@@ -336,7 +336,7 @@ pre.exp{white-space:pre-wrap;background:var(--s2);border:1px solid var(--line);b
 
 nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(10,11,13,.95);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
-nav button{padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--tx3);font-size:11px;font-weight:600;position:relative}
+nav button{padding:9px 0 8px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--tx3);font-size:11px;font-weight:600;position:relative}
 nav button.on{color:var(--khaki2)}
 nav svg{width:22px;height:22px}
 nav .cnt{position:absolute;top:5px;left:calc(50% + 6px);background:var(--pend);color:#1a1500;font-size:10px;font-weight:800;border-radius:99px;padding:0 5px;line-height:16px}
@@ -570,6 +570,17 @@ html[data-theme="light"] .ring .rf{filter:none}
 .skg{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}.skg .sk{height:54px;margin:0;border-radius:10px}
 @media (prefers-reduced-motion:reduce){#main.tin-r,#main.tin-l,.sk,.ring .rf,.ring.on,#splash,#splash *{animation:none!important}#splash{display:none}}
 
+/* ===== 📋 Partes ===== */
+.ptcat{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.ptcat .pic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:linear-gradient(135deg,rgba(224,184,79,.22),rgba(224,184,79,.06));border:1px solid rgba(224,184,79,.35);flex:none}
+.ptcat.off{opacity:.5;cursor:default}
+.camt{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.camt:last-child{border-bottom:0}
+.camt .hh{font:800 17px/1 "Barlow Condensed";color:var(--khaki2);min-width:104px;font-variant-numeric:tabular-nums}
+.camt .hh small{display:block;font:600 10px Barlow;color:var(--tx3);letter-spacing:.06em;text-transform:uppercase;margin-top:3px}
+.camt select{width:100%;min-width:0;background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:8px}
+.camt.n .hh{color:#9cc4ff}
+
 </style>
 </head>
 <body>
@@ -636,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10p",VERSION_TXT="10 dic";
+const VERSION="2026-12-10s",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1364,12 +1375,13 @@ const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
  mis:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
  tab:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg>',
+ par:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
  his:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
  aj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.8-3.4 3-5 6-5s5.2 1.6 6 5M16 5.5a3 3 0 010 5.4M18 15c1.6.6 2.6 2.2 3 5"/></svg>'};
 function renderNav(){
   document.querySelector("nav").style.display=S.yo?"":"none";if(!S.yo){$("nav").innerHTML="";return}
-  const it=[["cal","Cuadrante"],...(S.obs?[]:[["mis","Mis días",paraMi().length]]),["tab","Tablón",buscaList().length+comunNuevos().length],["his","Cambios"],["hrs","Balance"],["arc","Archivo"]];
-  $("nav").innerHTML=it.map(([k,l,c])=>`<button class="${S.tab===k?"on":""}" data-a="tab" data-v="${k}">${ICONS[k]}${c?`<span class="cnt">${c}</span>`:""}${l}</button>`).join("");
+  const it=[["cal","Cuadrante"],...(S.obs?[]:[["mis","Mis días",paraMi().length]]),["tab","Tablón",buscaList().length+comunNuevos().length],["his","Cambios"],["par","Partes"],["hrs","Balance"],["arc","Archivo"]];
+  $("nav").style.gridTemplateColumns=`repeat(${it.length},1fr)`;$("nav").innerHTML=it.map(([k,l,c])=>`<button class="${S.tab===k?"on":""}" data-a="tab" data-v="${k}">${ICONS[k]}${c?`<span class="cnt">${c}</span>`:""}${l}</button>`).join("");
 }
 function fitPills(){
   const max=innerWidth<600?12:14;
@@ -1387,7 +1399,7 @@ function renderMain(){
   if(!S.yo){m.innerHTML=vRegistro();return}
   if(!Object.values(S.loaded).every(Boolean)){m.innerHTML=SKEL(S.tab);return}
   const old=$("tbwrap"),sl=old?old.scrollLeft:null;
-  m.innerHTML=({cal:vCal,mis:vMis,tab:vTablon,his:vHist,aj:vEquipo,hrs:vHoras,arc:vArchivo})[S.tab]()+(S.tab==="cal"&&S.isOwner&&S.canWrite?`<button class="btn sm" data-a="rest" style="margin:16px auto 6px;display:block">↩️ Restablecer ${MESES[S.mes.getMonth()]} como en el PDF</button>`:"");
+  m.innerHTML=({cal:vCal,mis:vMis,tab:vTablon,his:vHist,aj:vEquipo,hrs:vHoras,arc:vArchivo,par:vPartes})[S.tab]()+(S.tab==="cal"&&S.isOwner&&S.canWrite?`<button class="btn sm" data-a="rest" style="margin:16px auto 6px;display:block">↩️ Restablecer ${MESES[S.mes.getMonth()]} como en el PDF</button>`:"");
   fitPills();
   const nw=$("tbwrap");
   if(nw){if(sl!==null)nw.scrollLeft=sl;else scrollHoy()}
@@ -1611,6 +1623,7 @@ const GUIA=[
  ["📅","Tu cuadrante y tus días","<b>Cuadrante</b>: el mes entero. Toca un día para ver quién entra y desliza a los lados en la vista Mes para cambiar de mes.<br><br>🟩 <b>Verde</b>: tus guardias.<br>🟦 <b>Azul discontinuo «TÚ ☾»</b>: tus imaginarias.<br>⬜ <b>Blanco «HOY»</b>: el día de hoy.<br><br>🛡️ <b>Hoy</b>: quién está hoy de servicio, para compartir por WhatsApp."],
  ["🔔","Activa los avisos","Te avisará la víspera de cada servicio, cuando te pidan un cambio y cuando te acepten o rechacen uno.<br><br><span class='small muted'>En iPhone, primero instala la app: Compartir → «Añadir a pantalla de inicio», y ábrela desde el icono.</span>@@AVISOS@@"],
  ["🧠","Encuéntrame un cambio","En <b>Mis días</b> tienes el botón <b>🔄 Pedir un cambio</b>. ¿No sabes con quién? Abre el servicio y pulsa <b>🧠 Encuéntrame un cambio</b>: la app mira a todo el equipo y te enseña todas las opciones que cumplen el descanso.<br><br>Con un toque se envía la solicitud. ⭐ = al otro le viene bien.<br><br>⚠️ Guardia solo por guardia e imaginaria solo por imaginaria."],
+ ["📋","Partes","En la pestaña <b>📋 Partes</b> están los papeles de la guardia, rellenos solos con quien está de servicio.<br><br>🎥 <b>Horario de cámaras</b>: las 24 horas salen repartidas a partes iguales y por antigüedad. La noche (con 3: 22–01, 01–04, 04–07; con 2: 22–02:30 y 02:30–07; y de 07:00 a 08:15 el que no baja al puesto). Si os hacéis un favor, cambiad quién hace cada turno.<br><br>🖨️ La hoja sale como la de siempre, con vuestras firmas. Pásala al ordenador de la guardia con <b>📧 Enviar a mi correo</b> o por Bluetooth (Android)."],
  ["📄","Cambios justificados","⏱️ Los cambios se piden con <b>48 horas de antelación</b> como mínimo.<br><br>📝 El <b>motivo es obligatorio</b>: va en la solicitud oficial (Anexo A). Si es por causa médica, examen oficial…, adjunta el <b>📎 justificante</b> (foto o PDF): solo lo ven el administrador y seguridad.<br><br>✍️ La primera vez que pidas o aceptes un cambio, la app te pide <b>firmar con el dedo</b>. Se guarda y no te la vuelve a pedir.<br><br>🔒 Con el plazo cerrado también se puede, siempre justificado."],
  ["🔁","Bolsa de cambios","Marca en tus días <b>🔄 Busco cambio</b> o <b>🏖️ Quiero librar este día</b>.<br><br>La app cruza lo de todos y, si lo tuyo encaja con lo de otro, os avisa a los dos. Lo ves en <b>Tablón → Encajan</b>."],
  ["✅","Cuando se acepta","El cuadrante se actualiza solo (⇄) y la app rellena la <b>solicitud (Anexo A)</b> con vuestras firmas y la envía sola a la oficina de seguridad. Os llega un aviso cuando ya está enviada: <b>no tenéis que hacer nada más</b>.<br><br>⏳ Si te piden un cambio y no lo aceptas, el último día te llega un recordatorio antes de que caduque.<br><br>📢 Los <b>avisos</b> del mando salen en el Tablón: pulsa <b>✅ Enterado</b> al leerlos.<br><br>Para cualquier duda, habla con Romero. ¡Sin novedad! 🫡"]
@@ -1979,7 +1992,7 @@ function sheetHoyServ(k){
     h+=`<div class="sec">🌙 Imaginaria</div><div class="card" style="padding:4px 12px">${im.map(fila).join("")||`<p class="small muted">Nadie</p>`}</div>`;
     if(day(k).nota)h+=`<div class="card" style="border-color:#ffd34d;background:rgba(255,211,77,.08);white-space:pre-wrap">📝 ${esc(day(k).nota)}</div>`;
     const txt=`🛡️ *Servicio ${n===0?"de hoy":n===1?"de mañana":"del día"}* · ${largo(k)}\n\n🪖 Guardia: ${gs.map(([p])=>(p===jf?"★"+p+" (cabo de la guardia)":p)).join(", ")||"—"}\n🌙 Imaginaria: ${im.map(([p])=>p).join(", ")||"—"}${day(k).nota?"\n📝 "+day(k).nota:""}\n\nSin novedad 🫡`;
-    h+=`<button class="btn pri" data-a="hoyimg" data-v="${k}" style="width:100%;margin-top:12px;justify-content:center">🖼️ Compartir como imagen</button><div class="btns"><a class="btn ok" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="text-decoration:none">${WA_ICON} Enviar como texto</a><button class="btn" data-a="close">Cerrar</button></div>`;
+    h+=`<button class="opt" data-a="camhoy" data-v="${k}" style="margin-top:10px"><span style="font-size:22px">🎥</span><div class="grow"><b>Horario de cámaras</b><div class="sub">${camTurnos(k).filter(camNoche).map(t=>`${t.d} ${esc(t.p)}`).join(" · ")||"Sin turnos"}</div></div>›</button><button class="btn pri" data-a="hoyimg" data-v="${k}" style="width:100%;margin-top:12px;justify-content:center">🖼️ Compartir como imagen</button><div class="btns"><a class="btn ok" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="text-decoration:none">${WA_ICON} Enviar como texto</a><button class="btn" data-a="close">Cerrar</button></div>`;
     return h}}
 
 /* ---- 🖼️ Imagen «Hoy de servicio» para WhatsApp ---- */
@@ -2016,6 +2029,96 @@ async function compartirHoyImg(k){toast("Preparando la imagen…");let b;try{b=a
   const nombre=`servicio-${k}.png`,file=new File([b],nombre,{type:"image/png"});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Servicio "+largo(k)});return}catch(e){if(e&&e.name==="AbortError")return}}
   const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=nombre;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast("Imagen descargada 🖼️")}
+
+
+/* ---- 📋 Partes: 🎥 Horario de vigilancia de cámaras ---- */
+const CAM={};let _camF=null,_camFT=0;
+const camMin=t=>{const [a,b]=String(t).split(":").map(Number);return (a||0)*60+(b||0)};
+const camOrd=t=>(camMin(t)-495+1440)%1440;/* el día de cámaras empieza a las 08:15 */
+const camNoche=t=>camOrd(t.d)>=camOrd("22:00");
+function camGente(k){return entries(k).filter(([,t])=>t==="G").map(([p])=>p)}/* la imaginaria no hace cámaras */
+function camDefault(k){const g=entries(k).filter(([,t])=>t==="G").map(([p])=>p);if(!g.length)return [];
+  const T=(d,h,i)=>({d,h,p:g[Math.min(i,g.length-1)]});
+  if(g.length===1)return [T("08:15","22:00",0),T("22:00","08:15",0)];
+  if(g.length===2)return [/* 12 h cada uno */T("08:15","11:30",0),T("11:30","15:15",1),T("15:15","18:15",0),T("18:15","22:00",1),T("22:00","02:30",0),T("02:30","07:00",1),T("07:00","08:15",0)];
+  const L=[/* 8 h cada uno */T("08:15","12:00",0),T("12:00","14:30",1),T("14:30","17:00",2),T("17:00","19:30",1),T("19:30","22:00",2),T("22:00","01:00",0),T("01:00","04:00",1),T("04:00","07:00",2),T("07:00","08:15",0)];
+  if(g.length>3){/* 4 o más: los que sobran se reparten las tardes */const ex=g.slice(3);L.splice(3,2,...ex.map((p,i)=>{const t0=17*60+Math.round(i*300/ex.length/15)*15,t1=i===ex.length-1?22*60:17*60+Math.round((i+1)*300/ex.length/15)*15,f=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");return {d:f(t0),h:f(t1),p}}))}
+  return L}
+const camHoras=T=>{const o={};for(const t of T){const m=(camMin(t.h)-camMin(t.d)+1440)%1440||1440;o[t.p]=(o[t.p]||0)+m}return o};
+const camTurnos=k=>{const c=CAM[k];return ((c&&c.turnos)||camDefault(k)).slice().sort((a,b)=>camOrd(a.d)-camOrd(b.d))};
+const camPuede=k=>!S.obs&&(S.isOwner||camGente(k).includes(S.yo));
+function camCargar(k){if(k in CAM)return;CAM[k]=null;S.db.doc("camaras/"+k).get().then(x=>{CAM[k]=x.exists?x.data():null;if(S.tab==="par")render()}).catch(()=>{})}
+function camDiaActual(){const now=new Date(),k=hoy(),[hh,mm]=String(S.relevo||"08:00").split(":").map(Number);return now.getHours()*60+now.getMinutes()<(hh*60+mm)?addDays(k,-1):k}
+async function camGuardar(k,turnos,txt){const v={turnos,por:S.yo,fecha:new Date().toISOString()};if(await w(()=>S.db.doc("camaras/"+k).set(v),txt||"Guardado ✔")){CAM[k]=v;render()}}
+function vPartes(){
+  if(S.parte==="cam")return vCamaras();
+  let h=`<div class="mnav"><h2>Partes</h2></div><p class="small muted" style="margin-top:-4px">Los papeles de la guardia, rellenos solos con quien está de servicio.</p>`;
+  h+=`<button class="card ptcat" data-a="parte" data-v="cam"><span class="pic">🎥</span><div class="grow"><b>Horario de cámaras</b><div class="small muted">Las 24 h repartidas por antigüedad · hoja lista para imprimir</div></div><span class="muted">›</span></button>`;
+  h+=`<div class="card ptcat off"><span class="pic">🚗</span><div class="grow"><b>Entrada de vehículos</b><div class="small muted">Próximamente</div></div></div>`;
+  return h}
+function vCamaras(){
+  const k=S.camDia||camDiaActual();camCargar(k);const T=camTurnos(k),gente=camGente(k),ed=camPuede(k),c=CAM[k],n=faltan(k);
+  let h=`<div class="mnav"><h2>🎥 Cámaras</h2><button class="btn sm" data-a="parte" data-v="">‹ Partes</button></div>`;
+  h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="camdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${n===0?"Guardia de hoy":n===-1?"Guardia de ayer":n===1?"Guardia de mañana":"Guardia"} · noche del ${parse(k).getDate()} al ${parse(addDays(k,1)).getDate()}</div></div><button class="ib" data-a="camdia" data-v="${addDays(k,1)}">›</button></div>`;
+  if(!gente.length)return h+`<div class="card small muted">Ese día no hay nadie de guardia en el cuadrante.</div>`;
+  h+=`<div class="card" style="padding:4px 14px">`+T.map((t,i)=>{const nt=camNoche(t),opts=[...new Set([...gente,t.p])].map(p=>`<option value="${esc(p)}" ${p===t.p?"selected":""}>${esc(p)}</option>`).join("");
+    return `<div class="camt ${nt?"n":""}"><div class="hh">${t.d} – ${t.h}<small>${t.d==="07:00"?"El que no baja al puesto":nt?"Noche":"Día"}</small></div>${ed?`<select data-camp="${i}" data-k="${k}">${opts}</select>`:`<div class="row" style="gap:8px">${av(t.p,26)}<b>${esc(t.p)}</b></div>`}${ed?`<button class="ib" data-a="camdel" data-v="${i}" title="Quitar turno" style="opacity:.6">✕</button>`:"<span></span>"}</div>`}).join("")+`</div>`;
+  {const H=camHoras(T),fh=m=>`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`;h+=`<div class="tl-chips" style="margin:8px 2px 0">${Object.entries(H).map(([p,m])=>`<span class="tl-chip">${esc(p)} · ${fh(m)}</span>`).join("")}</div>`}
+  h+=`<div class="small muted" style="margin:6px 2px 10px">${c&&c.por?`Cambiado por <b>${esc(c.por)}</b> · ${new Date(c.fecha).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:"Repartido por antigüedad y a partes iguales. Si os hacéis un favor, cambia quién hace cada turno."}</div>`;
+  if(ed){h+=`<details class="card" style="padding:10px 14px"><summary style="cursor:pointer;font-weight:700">➕ Añadir un turno</summary><div class="small muted" style="margin:6px 0">Para partir un turno o apuntar uno extra. Quita con ✕ los que sobren.</div><div class="field" style="align-items:center;flex-wrap:wrap"><input id="camd" type="time" value="09:00" style="max-width:110px"><span class="muted">a</span><input id="camh" type="time" value="12:00" style="max-width:110px"><select id="camp" style="flex:1;min-width:120px">${gente.map(p=>`<option>${esc(p)}</option>`).join("")}</select><button class="btn pri sm" data-a="camadd" data-v="${k}">Añadir</button></div></details>`;
+    if(c)h+=`<button class="btn sm" data-a="camreset" data-v="${k}" style="margin:4px 0 0">↺ Volver al reparto por antigüedad</button>`}
+  h+=`<div class="sec">🖨️ Hoja para entregar</div><div class="card"><div class="small muted" style="margin-bottom:10px">Sale como la de siempre, con el horario, los nombres y la firma de cada uno (la que tiene guardada en su perfil).</div>
+    <button class="btn pri" data-a="campdf" data-v="${k}" style="width:100%;justify-content:center">📄 Ver / compartir la hoja (PDF)</button>
+    <button class="btn" data-a="cammail" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px">📧 Enviar a mi correo militar</button>
+    <button class="btn sm" data-a="camayuda" style="width:100%;justify-content:center;margin-top:8px">❓ ¿Cómo la paso al ordenador de la guardia?</button></div>`;
+  return h}
+async function camFirmas(){if(_camF&&Date.now()-_camFT<6e4)return _camF;const f={};try{const q=await S.db.collection("firmas").get();q.docs.forEach(d=>{const v=d.data()||{};if(v.nombre&&/^data:image\/png;base64,/.test(v.png||""))f[v.nombre]=v.png})}catch(e){}_camF=f;_camFT=Date.now();return f}
+async function camPDF(k){
+  const L=await cargarPDFLib(),{PDFDocument,StandardFonts,rgb}=L,doc=await PDFDocument.create(),pg=doc.addPage([595.28,841.89]);
+  const B=await doc.embedFont(StandardFonts.HelveticaBold),R=await doc.embedFont(StandardFonts.Helvetica),K=rgb(0,0,0),F=await camFirmas(),img={};
+  const png=async p=>{if(!F[p])return null;if(!img[p])try{img[p]=await doc.embedPng(F[p].split(",")[1])}catch(e){img[p]=null}return img[p]};
+  const cen=(t,f,sz,cx,y)=>pg.drawText(t,{x:cx-f.widthOfTextAtSize(t,sz)/2,y,size:sz,font:f,color:K});
+  const ti="HORARIO DE VIGILANCIA DE CÁMARAS DE SEGURIDAD",ts=13,tw=B.widthOfTextAtSize(ti,ts);cen(ti,B,ts,297.6,770);pg.drawLine({start:{x:297.6-tw/2,y:767},end:{x:297.6+tw/2,y:767},thickness:.9,color:K});
+  const x0=82,W=432,cw=W/3,top=712,hh=22,rh=17.2,N=27,bot=top-hh-N*rh;
+  pg.drawRectangle({x:x0,y:bot,width:W,height:top-bot,borderColor:K,borderWidth:.9});
+  for(let i=1;i<3;i++)pg.drawLine({start:{x:x0+cw*i,y:top},end:{x:x0+cw*i,y:bot},thickness:.9,color:K});
+  for(let i=0;i<=N;i++){const y=top-hh-i*rh;if(i<N)pg.drawLine({start:{x:x0,y},end:{x:x0+W,y},thickness:.6,color:K})}
+  ["HORARIO","RESPONSABLE","FIRMA"].forEach((t,i)=>cen(t,B,11,x0+cw*i+cw/2,top-15));
+  const T=camTurnos(k).slice(0,N),filas=T.map((t,i)=>[i,t]);
+  for(const [r,t] of filas){const y=top-hh-(r+1)*rh,ty=y+5.3;cen(`${t.d} - ${t.h}`,R,10,x0+cw/2,ty);
+    let nm=[emp(t.p),t.p].filter(Boolean).join(" "),sz=10;while(R.widthOfTextAtSize(nm,sz)>cw-8&&sz>6.5)sz-=.5;cen(nm,R,sz,x0+cw*1.5,ty);
+    const im=await png(t.p);if(im){const hmax=rh-2.5,wmax=cw-10,sc=Math.min(hmax/im.height,wmax/im.width);pg.drawImage(im,{x:x0+cw*2.5-im.width*sc/2,y:y+1.2,width:im.width*sc,height:im.height*sc})}}
+  const jf=jefe(k);{const im=jf&&await png(jf);if(im){const sc=Math.min(40/im.height,150/im.width);pg.drawImage(im,{x:297.6-im.width*sc/2,y:bot-70,width:im.width*sc,height:im.height*sc})}}
+  cen("El MTM más antiguo de la Guardia de Seguridad",R,11,297.6,bot-92);
+  const d=parse(k);cen(`Roses, a ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`,R,11,297.6,bot-150);
+  return new Blob([await doc.save()],{type:"application/pdf"})}
+const camNombre=k=>`Horario_camaras_${k}.pdf`;
+async function camCompartir(k){toast("Preparando la hoja…");let b;try{b=await camPDF(k)}catch(e){toast("No se pudo crear la hoja: "+(e.message||e));return}
+  const file=new File([b],camNombre(k),{type:"application/pdf"});
+  if(esMovil()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Horario de cámaras"});return}catch(e){if(e&&e.name==="AbortError")return}}
+  const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast("Hoja descargada 📄")}
+const MIL_RE=/^[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)*mde\.es$/i;
+function sheetCorreoMil(k){return ()=>`<h3 style="text-transform:none">📧 Tu correo militar</h3><p class="small muted">La hoja te llega ahí y la abres desde el ordenador de la guardia. Solo se pide una vez; puedes cambiarlo en Ajustes.</p><div class="field"><input id="cmil" type="email" inputmode="email" placeholder="nombre@ea.mde.es" value="${esc(S.correoMil||"")}"></div><div class="small muted" style="margin-top:6px">Tiene que ser un correo <b>…mde.es</b>.</div><div class="btns"><button class="btn pri" data-a="savemil" data-v="${k||""}">Guardar${k?" y enviar":""}</button><button class="btn" data-a="close">Cancelar</button></div>`}
+async function guardarCorreoMil(v){v=String(v||"").trim().toLowerCase();if(!MIL_RE.test(v)){toast("Pon un correo que acabe en mde.es");return false}
+  if(await w(()=>S.db.doc("correomil/"+S.uid).set({email:v,nombre:S.yo||""}),"Correo militar guardado ✔")){S.correoMil=v;return true}return false}
+async function camCorreo(k){if(!S.uid)return;if(!S.correoMil){openSheet(sheetCorreoMil(k));return}
+  toast("Preparando la hoja…");try{const b=await camPDF(k),id=`cam_${k}_${S.uid}`;
+    await S.db.doc(`correos/${id}/adj/0`).set({nombre:camNombre(k),data:(await blobDataURL(b)).split(",")[1]});
+    await S.db.doc("correos/"+id).set({tipo:"camaras",uid:S.uid,asunto:`Horario de vigilancia de cámaras · ${largo(k)}`,texto:`Se adjunta el horario de vigilancia de cámaras de seguridad de la guardia del ${largo(k)}.\n\nEnviado desde Sin Novedad por ${S.yo||""}.`,creado:new Date().toISOString()});
+    toast(`📧 En camino a ${S.correoMil} · llega en unos minutos`)}catch(e){toast("No se pudo enviar: "+(e.message||e))}}
+function sheetCamAyuda(){return `<h3 style="text-transform:none">🖨️ Pasar la hoja al ordenador de la guardia</h3>
+  <div class="sec">📧 Por correo (cualquier móvil) · recomendado</div><div class="card small"><ol style="margin:0;padding-left:18px;line-height:1.7">
+  <li>Pulsa <b>📧 Enviar a mi correo militar</b>. La primera vez te pide tu correo (…mde.es).</li>
+  <li>En unos minutos te llega con la hoja en PDF.</li>
+  <li>En el ordenador de la guardia abre tu correo, abre el PDF e <b>imprime</b>.</li></ol></div>
+  <div class="sec">📲 Por Bluetooth (Android)</div><div class="card small"><ol style="margin:0;padding-left:18px;line-height:1.7">
+  <li><b>En el ordenador:</b> Configuración → Bluetooth y dispositivos → <b>Enviar o recibir archivos por Bluetooth</b> → <b>Recibir archivos</b>. Se queda esperando.</li>
+  <li><b>En el móvil:</b> pulsa <b>📄 Ver / compartir la hoja</b> → <b>Bluetooth</b> → elige el ordenador de la guardia.</li>
+  <li>La primera vez os pedirá emparejar: acepta el mismo código en los dos.</li>
+  <li>En el ordenador pulsa <b>Finalizar</b>: el PDF queda donde indique (normalmente Documentos o Descargas). Ábrelo e imprime.</li></ol></div>
+  <div class="sec">🍎 iPhone</div><div class="card small">El iPhone no envía archivos por Bluetooth a ordenadores Windows. Usa el <b>correo</b>.</div>
+  <div class="btns"><button class="btn" data-a="close">Entendido</button></div>`}
+document.addEventListener("change",e=>{const el=e.target;if(!el||el.dataset.camp===undefined)return;const k=el.dataset.k,i=Number(el.dataset.camp),T=camTurnos(k);if(!T[i]||!camPuede(k))return;T[i]={...T[i],p:el.value};camGuardar(k,T,`${T[i].d}–${T[i].h}: ${el.value}`)});
 
 /* ---- 📈 Estadísticas de cambios ---- */
 function estadisticas(pre){/* pre: "2026-11" o "" para todo */
@@ -2680,6 +2783,7 @@ function vEquipo(){
   }
   const mt=(S.tel||{})[S.uid]?.tel||"";
   h+=`<div class="card"><div class="row"><span style="font-size:24px">📱</span><div class="grow"><b>Tu móvil para WhatsApp</b><div class="small muted">Así, cuando alguien te pida un cambio, el aviso le abre directamente tu chat. Solo lo ven los compañeros de esta página.</div></div></div><div class="field" style="margin-top:10px"><input id="mitel" type="tel" inputmode="tel" placeholder="Ej: 612 345 678" value="${esc(mt)}" maxlength="20"><button class="btn pri" data-a="savetel">Guardar</button>${mt?`<button class="btn no" data-a="deltel">Quitar</button>`:""}</div></div>`;
+  if(S.uid&&S.yo&&!S.obs)h+=`<div class="card"><div class="row"><span style="font-size:24px">📧</span><div class="grow"><b>Tu correo militar</b><div class="small muted">Para mandarte las hojas de los partes (cámaras…) y abrirlas en el ordenador de la guardia. No lo ve nadie más.</div></div></div><div class="field" style="margin-top:10px"><input id="cmil" type="email" inputmode="email" placeholder="nombre@ea.mde.es" value="${esc(S.correoMil||"")}"><button class="btn pri" data-a="savemil">Guardar</button>${S.correoMil?`<button class="btn no" data-a="delmil">Quitar</button>`:""}</div></div>`;
   if(S.uid&&S.yo&&S.miembros.includes(S.yo))h+=`<div class="card"><div class="row"><span style="font-size:24px">✍️</span><div class="grow"><b>Tu firma para el Anexo A</b><div class="small muted">Se pone sola encima de tu nombre en el Anexo A de tus cambios. Si no la tienes, la app te la pide al pedir o aceptar un cambio.</div></div></div>${S.miFirma?`<div style="background:#fff;border-radius:10px;margin-top:10px;padding:6px;text-align:center"><img src="${esc(S.miFirma)}" alt="Tu firma" style="max-width:100%;height:70px"></div><div class="btns"><button class="btn" data-a="firmar">✏️ Volver a firmar</button><button class="btn no" data-a="delfirma">Quitar</button></div>`:`<button class="btn pri full" style="margin-top:10px" data-a="firmar">✍️ Dibujar mi firma</button>`}</div>`;
   if(S.isOwner){
     const regs=Object.entries(S.aprob).sort((a,b)=>rango(a[1].nombre)-rango(b[1].nombre));
@@ -3197,6 +3301,17 @@ document.addEventListener("click",async e=>{
     case "genpdf":await genPDF();break;
     case "hoyserv":openSheet(sheetHoyServ(v||hoy()));break;
     case "hoyimg":compartirHoyImg(v);break;
+    case "parte":S.parte=v||null;S.camDia=null;render();scrollTo(0,0);break;
+    case "camdia":S.camDia=v;render();break;
+    case "camdel":{const k=S.camDia||camDiaActual(),T=camTurnos(k);if(!camPuede(k))break;T.splice(Number(v),1);camGuardar(k,T,"Turno quitado");break}
+    case "camadd":{const k=v,d=$("camd").value,hh=$("camh").value,p=$("camp").value;if(!d||!hh||!p||!camPuede(k)){toast("Rellena horas y persona");break}const T=camTurnos(k);T.push({d,h:hh,p});camGuardar(k,T,"Turno añadido");break}
+    case "camreset":if(await w(()=>S.db.doc("camaras/"+v).delete(),"Reparto por antigüedad")){CAM[v]=null;render()}break;
+    case "campdf":camCompartir(v);break;
+    case "cammail":camCorreo(v);break;
+    case "camayuda":openSheet(sheetCamAyuda);break;
+    case "camhoy":S.tab="par";S.parte="cam";S.camDia=v||null;closeSheet();render();scrollTo(0,0);break;
+    case "savemil":{const ok=await guardarCorreoMil(($("cmil")||{}).value);if(ok){closeSheet();if(v)camCorreo(v);else render()}break}
+    case "delmil":if(await w(()=>S.db.doc("correomil/"+S.uid).delete(),"Correo quitado")){S.correoMil=null;render()}break;
     case "arriba":scrollTo({top:0,behavior:"smooth"});break;
     case "enterado":{if(!S.yo||!v)break;const iso=new Date().toISOString();const c0=(S.comun||[]).find(x=>x.id===v)||{};await w(()=>S.db.doc("comunicados/"+v).update({leido:{...(c0.leido||{}),[S.yo]:iso}}),"✅ Enterado");break}
     case "leidos":{const c=(S.comun||[]).find(x=>x.id===v);if(!c)break;const L=c.leido||{},si=S.miembros.filter(p=>L[p]),no=S.miembros.filter(p=>!L[p]&&p!==c.autor);
@@ -3336,6 +3451,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     db.collection("libres").onSnapshot(q=>{const o={};q.docs.forEach(x=>{const v=x.data()||{};if(v.nombre)o[v.nombre]=(v.dias||[]).filter(d=>typeof d==="string")});S.libres=o;render();refreshSheet()},()=>{});
     db.collection("cambios").onSnapshot(q=>{S.cambios=q.docs.map(x=>({...x.data(),id:x.id}));notificarResp();
       if(S.isOwner)for(const c of S.cambios.filter(caducado))S.db.doc("cambios/"+c.id).update({estado:"caducado",resuelto:new Date().toISOString(),motivo:movsDe(c).some(m=>m.dia<hoy())?"pasado":movsDe(c).some(m=>tarde(m.dia))?"antelacion":"plazo"}).catch(()=>{});done("x",q);render();refreshSheet()},fail("x"));
+    if(S.uid)db.doc("correomil/"+S.uid).get().then(x=>{S.correoMil=x.exists?(x.data().email||null):null}).catch(()=>{});
     if(S.uid)db.doc("firmas/"+S.uid).onSnapshot(x=>{const v=x.exists?x.data():null;S.miFirma=v&&v.png||null;if(S.tab==="aj")render()},()=>{});
     db.collection("tel").onSnapshot(q=>{const t={};q.docs.forEach(x=>{const v=x.data();if(v&&typeof v.nombre==="string")t[x.id]={nombre:v.nombre,tel:String(v.tel||"")}});S.tel=t;render()},()=>{});
     db.collection("log").orderBy("fecha","desc").limit(60).onSnapshot(q=>{S.log=q.docs.map(x=>x.data());if(S.tab==="his")render()},()=>{});
