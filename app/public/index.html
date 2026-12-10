@@ -479,6 +479,24 @@ html[data-mes="simple"] .day.mine{box-shadow:inset 0 0 0 2px var(--mine)}html[da
 .segw{display:flex;width:100%}.segw button{flex:1;white-space:nowrap;font-size:13px;padding-left:6px;padding-right:6px}
 .segn{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--s2);font-size:11px;line-height:18px;margin-left:2px}.segn.rojo{background:#e0564f;color:#fff}
 .mb.on b{color:var(--khaki2,#e0b84f)}.mb.on i{background:var(--khaki2,#e0b84f)!important}
+/* Segmentos con iconos */
+.segw button{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700}
+.sgi{display:inline-flex;width:17px;height:17px;flex:none}.sgi svg{width:100%;height:100%}
+/* Próximos servicios: línea de tiempo */
+.tl{display:flex;flex-direction:column;gap:8px}
+.tl-mes{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;opacity:.6;margin:8px 2px 0}
+.tl-it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border-radius:16px;border:1px solid rgba(128,128,128,.22);background:var(--s1,rgba(255,255,255,.03));color:inherit;cursor:pointer;position:relative;overflow:hidden;transition:transform .12s}
+.tl-it:active{transform:scale(.985)}
+.tl-it::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--tlc)}
+.tl-it.tg{--tlc:#e0b84f}.tl-it.ti{--tlc:#22d3ee}.tl-it.tx{--tlc:#9aa}
+.tl-it.pronto{background:linear-gradient(90deg,color-mix(in srgb,var(--tlc) 14%,transparent),transparent 70%),var(--s1,rgba(255,255,255,.03));border-color:color-mix(in srgb,var(--tlc) 45%,transparent)}
+.tl-f{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:50px;height:50px;border-radius:14px;background:color-mix(in srgb,var(--tlc) 16%,transparent);color:var(--tlc);line-height:1}
+.tl-f small{font-size:10.5px;text-transform:uppercase;font-weight:800;letter-spacing:.06em}.tl-f b{font-size:22px;font-weight:800;margin-top:2px}
+.tl-t{font-weight:800;font-size:15.5px}.tl-s{font-size:13px;opacity:.7;margin-top:1px}
+.tl-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.tl-chip{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--s2)}
+.tl-chip.p{color:var(--pend);background:rgba(242,194,48,.13)}.tl-chip.s{color:#1fa855;background:rgba(31,168,85,.13)}.tl-chip.b{color:#4da3ff;background:rgba(77,163,255,.13)}.tl-chip.j{color:#e0b84f;background:rgba(224,184,79,.12)}
+.tl-go{font-size:22px;opacity:.35}
+html[data-theme="light"] .tl-it.tg{--tlc:#a87b12}html[data-theme="light"] .tl-it.ti{--tlc:#0e8fa6}
 </style>
 </head>
 <body>
@@ -543,7 +561,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10i",VERSION_TXT="10 dic";
+const VERSION="2026-12-10j",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];renderHdr()}}catch(e){}}
 async function actualizarApp(){toast("Actualizando…");try{const reg=await navigator.serviceWorker?.getRegistration();if(reg)await reg.update()}catch(e){}
@@ -1256,6 +1274,13 @@ function renderHdr(){
   if(S.stale)h+=`<div class="info"><div class="small muted">No se puede conectar todavía; los datos pueden no estar al día.</div></div>`;
   $("hdr").innerHTML=h;
 }
+const SEGI={
+ busca:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+ encajan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5h4a2 2 0 114 0h4v4a2 2 0 110 4v4h-4a2 2 0 11-4 0H4v-4a2 2 0 100-4z"/></svg>',
+ com:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l6 4V6L7 10H3z"/><path d="M17 9a4 4 0 010 6M19.5 6.5a7.5 7.5 0 010 11"/></svg>',
+ yo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+ equipo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4"/></svg>',
+ reparto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7zM19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>'};
 const ICONS={
  hrs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
  arc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 001 1h12a1 1 0 001-1V9M10 13h4"/></svg>',
@@ -1947,7 +1972,10 @@ function vMis(){
   {const ml=misLibres().filter(d=>d>=hoy());if(ml.length)h+=`<div class="sec">🏖️ Días que quieres librar</div><div class="chips">${ml.map(d=>`<button class="chip" data-a="day" data-v="${d}">${medio(d)}${SWAP(tipoDe(d,S.yo))?" · "+tipoDe(d,S.yo):""}</button>`).join("")}</div><p class="small muted" style="margin:6px 4px 0">Para quitar uno, ábrelo y pulsa «Ya no quiero librar este día».</p>`}
   if(f.length)h+=`<button class="opt" data-a="ics" style="margin-top:10px"><span style="font-size:22px">📅</span><div class="grow">Añadir mis servicios al calendario del móvil<div class="sub">Con aviso la víspera a las 21:00. Si hay cambios, vuelve a pulsarlo y se actualizan</div></div>›</button>`;
   h+=`<div class="sec">Tus próximos servicios (${f.length})</div>`;
-  h+=f.length?f.map(k=>{const t=tipoDe(k,S.yo),dd=day(k);return `<button class="opt" data-a="day" data-v="${k}"><div class="grow"><div style="text-transform:capitalize">${largo(k)}</div><div class="sub">${faltan(k)===0?"Hoy":(faltan(k)===1?"Mañana":"Faltan "+faltan(k)+" días")}</div></div>${tTag(t)}${cambioDe(k,S.yo)?'<span class="tag p">Pendiente</span>':""}${(dd.cambiados||[]).includes(S.yo)?'<span class="tag s">⇄</span>':""}${(dd.busca||[]).includes(S.yo)?"🔄":""}</button>`}).join(""):`<div class="emptyst small">No tienes servicios cargados.</div>`;
+  {let mesAnt="";h+=f.length?`<div class="tl">`+f.map(k=>{const t=tipoDe(k,S.yo),dd=day(k),d=parse(k),fa=faltan(k),m=k.slice(0,7);
+    const cab=m!==mesAnt?(mesAnt=m,`<div class="tl-mes">${MESES[d.getMonth()]} ${d.getFullYear()}</div>`):"";
+    const chips=[cambioDe(k,S.yo)?`<span class="tl-chip p">⏳ Cambio pendiente</span>`:"",(dd.cambiados||[]).includes(S.yo)?`<span class="tl-chip s">⇄ Cambiado</span>`:"",(dd.busca||[]).includes(S.yo)?`<span class="tl-chip b">En el tablón</span>`:"",jefe(k)===S.yo&&t==="G"?`<span class="tl-chip j">${STAR} Jefe de guardia</span>`:""].join("");
+    return cab+`<button class="tl-it t${t==="G"?"g":t==="I"?"i":"x"} ${fa<=1?"pronto":""}" data-a="day" data-v="${k}"><div class="tl-f"><small>${DIAS[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b></div><div class="grow" style="min-width:0"><div class="tl-t">${t==="G"?"🪖":t==="I"?"🌙":"📌"} ${esc(TIPO[t]||t)}</div><div class="tl-s">${fa===0?"Hoy":fa===1?"Mañana":`En ${fa} días`}</div>${chips?`<div class="tl-chips">${chips}</div>`:""}</div><span class="tl-go">›</span></button>`}).join("")+`</div>`:`<div class="emptyst small">No tienes servicios cargados.</div>`}
   return h;
 }
 
@@ -1967,7 +1995,7 @@ function vTablon(){
   if(S.tab==="tab"&&comunNuevos().length)setTimeout(()=>lsSet("cv_comun_visto",new Date().toISOString()),1500);
   const nc=comunNuevos().length,nb=(()=>{try{return S.yo?bolsaMatches().filter(o=>o.gente.includes(S.yo)).length:0}catch(e){return 0}})();
   const tt=S.tabT||(nc?"com":"busca");
-  let h=`<div class="seg segw" style="margin:6px 0 12px">${[["busca",`🔄 Se busca${l.length?` <span class="segn">${l.length}</span>`:""}`],["bolsa",`🔁 Encajan${nb?` <span class="segn">${nb}</span>`:""}`],["com",`📢 Comunicados${nc?` <span class="segn rojo">${nc}</span>`:""}`]].map(([k,t])=>`<button class="${tt===k?"on":""}" data-a="tabt" data-v="${k}">${t}</button>`).join("")}</div>`;
+  let h=`<div class="seg segw" style="margin:6px 0 12px">${[["busca",`Se busca${l.length?` <span class="segn">${l.length}</span>`:""}`,"busca"],["bolsa",`Encajan${nb?` <span class="segn">${nb}</span>`:""}`,"encajan"],["com",`Avisos${nc?` <span class="segn rojo">${nc}</span>`:""}`,"com"]].map(([k,t,ic])=>`<button class="${tt===k?"on":""}" data-a="tabt" data-v="${k}"><i class="sgi">${SEGI[ic]}</i>${t}</button>`).join("")}</div>`;
   if(tt==="com")return h+vComunicados();
   if(tt==="bolsa"){const vb=vBolsa();return h+(vb||`<div class="emptyst"><div class="e">🔁</div>Ahora mismo no hay cambios que encajen solos.<br><span class="small">Aquí salen las parejas de compañeros que buscan cambio y se pueden cambiar entre ellos.</span></div>`)}
   h+=`<p class="muted small" style="margin-top:-2px">Servicios que la gente quiere soltar. Si te viene bien, propón un cambio.</p>`;
@@ -2374,7 +2402,7 @@ function vHoras(){
   const tM=tot(rM),tA=tot(rA);
   let h=`<div class="mnav"><h2>Balance</h2><div class="arrows"><button class="ib" data-a="mes" data-v="-1">‹</button><button class="ib" data-a="mes" data-v="1">›</button></div></div>`;
   const bt=S.balT||(S.yo&&!S.obs?"yo":"equipo");
-  h+=`<div class="seg segw" style="margin:0 0 12px">${(S.yo&&!S.obs?[["yo","👤 Lo mío"]]:[]).concat([["equipo","🏆 Equipo"],["reparto","🎄 Reparto"]]).map(([k,t])=>`<button class="${bt===k?"on":""}" data-a="balt" data-v="${k}">${t}</button>`).join("")}</div>`;
+  h+=`<div class="seg segw" style="margin:0 0 12px">${(S.yo&&!S.obs?[["yo","Lo mío"]]:[]).concat([["equipo","Equipo"],["reparto","Reparto"]]).map(([k,t])=>`<button class="${bt===k?"on":""}" data-a="balt" data-v="${k}"><i class="sgi">${SEGI[k]}</i>${t}</button>`).join("")}</div>`;
   if(bt==="yo"){const m=(S.yo&&rM[S.yo])||{g:0,i:0,h:0,fin:0},a=(S.yo&&rA[S.yo])||{g:0,i:0,h:0,fin:0};
     h+=`<div class="sec" style="margin-top:6px">Tus guardias</div><div class="bal4">
       <div class="card bc"><div class="lbl">${MesN}</div><div class="bnum">${m.g}</div><div class="bsub">guardias · ${m.i} imaginaria${m.i===1?"":"s"}</div></div>
