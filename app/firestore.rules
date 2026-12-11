@@ -157,7 +157,29 @@ service cloud.firestore {
         allow create: if aprobado() && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
       }
       allow create: if isAdmin() || (aprobado() && request.resource.data.cambio == id && !("prueba" in request.resource.data)
-        && request.resource.data.texto is string && request.resource.data.texto.size() < 3000);
+        && request.resource.data.texto is string && request.resource.data.texto.size() < 3000)
+        // 🎥 Hojas de partes que cada uno se manda a SU correo militar (el robot comprueba la dirección en correomil/{uid})
+        || (aprobado() && request.resource.data.tipo == "camaras" && request.resource.data.uid == request.auth.uid
+          && !("prueba" in request.resource.data) && !("cambio" in request.resource.data)
+          && request.resource.data.texto is string && request.resource.data.texto.size() < 3000);
+    }
+    // 📧 Correo militar de cada uno (solo …mde.es). Solo lo ve él y el administrador.
+    match /correomil/{id} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == id);
+      allow delete: if isAdmin() || (aprobado() && request.auth.uid == id);
+      allow create, update: if isAdmin() || (aprobado() && request.auth.uid == id
+        && request.resource.data.email is string && request.resource.data.email.matches('^[a-z0-9._%+-]+@([a-z0-9-]+[.])*mde[.]es$'));
+    }
+    // 📋 Inventario del cuerpo de guardia: lo leen los de dentro, lo edita solo el administrador
+    match /inventario/{id} {
+      allow read: if dentro();
+      allow write: if isAdmin() && request.resource.data.texto is string && request.resource.data.texto.size() < 40000;
+    }
+    // 🎥 Horario de cámaras de cada día (turnos y responsables)
+    match /camaras/{k} {
+      allow read: if dentro();
+      allow delete: if dentro();
+      allow create, update: if dentro() && request.resource.data.turnos is list && request.resource.data.turnos.size() <= 20;
     }
     // Justificantes (médico, examen…): los sube quien pide el cambio; solo los ven él y el admin. El robot los adjunta al correo y los borra.
     match /justificantes/{id} {
