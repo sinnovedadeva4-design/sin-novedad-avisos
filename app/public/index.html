@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11d",VERSION_TXT="10 dic";
+const VERSION="2026-12-11f",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1188,6 +1188,7 @@ function pasosPerfil(){const L=[...(S.firmaDig?[]:[["✍️ Firma",!!S.miFirma,"
 /* Cuadrante: solo la barra de perfil (y el aviso de instalar) — discreta */
 function perfilBar(){
   if(!S.yo||S.obs||!S.miembros.includes(S.yo))return "";
+  if(!S._perfilListo){/* esperar a saber firma, móvil y avisos: así no parpadea al abrir */if(!S._perfilT)S._perfilT=setTimeout(()=>{S._perfilListo=1;if(perfilBar()&&(S.tab==="cal"))render()},2500);return ""}
   const P=pasosPerfil(),hechos=P.filter(x=>x[1]).length,inst=!esStandalone()&&Number(lsGet("cv_instno")||0)<Date.now();
   if(hechos>=P.length&&!inst)return "";
   let h=`<div class="card lotuyo" style="padding:10px 12px">`;
@@ -2184,14 +2185,23 @@ function favCorreo(c){/* 🛡️ Solo admin: datos del cambio y el correo que se
   else h+=`<br><span class="muted">✉️ De este cambio no se mandó correo a seguridad${c.sinCorreo?" (por orden del mando)":""}.</span>`;
   return h+`</div></details>`}
 function favParejas(){const f=favores(),L=[];for(const a in f)for(const [b,n] of Object.entries(f[a]))if(n>0)L.push({acreedor:a,deudor:b,n});return L.sort((x,y)=>y.n-x.n||x.deudor.localeCompare(y.deudor))}
-function sheetFavTodos(){const L=favParejas();return `<h3 style="text-transform:none">🤝 Favores del equipo</h3><p class="small muted">Servicios hechos por otro sin devolución. Toca uno para ver de qué cambio sale y saldarlo si ya se devolvió o no era un favor.</p>`+
-  (L.map(x=>`<div class="pa" data-a="favor2" data-v="${esc(x.acreedor)}" data-p="${esc(x.deudor)}" style="cursor:pointer">${av(x.deudor,26)}<div class="grow"><b>${esc(x.deudor)}</b> le debe ${x.n} a <b>${esc(x.acreedor)}</b></div><span class="muted">›</span></div>`).join("")||`<p class="small muted">Nadie le debe nada a nadie 👌</p>`)+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}
+const favOrigen=c=>c.porAdmin?"adm":c.correo?"mail":"sin";
+const FAVTAG={adm:'<span class="tl-chip p">🛠️ Por ti</span>',mail:'<span class="tl-chip b">✉️ Con correo</span>',sin:'<span class="tl-chip">Sin correo</span>'};
+function favFuentes(a,b){favores();return FAVSRC[[a,b].sort().join("|")]||[]}
+function sheetFavTodos(){const L=favParejas(),F=S.favF||"";
+  const filas=L.map(x=>{const src=favFuentes(x.acreedor,x.deudor).filter(y=>y.hizo===x.acreedor),cnt={adm:0,mail:0,sin:0};src.forEach(y=>cnt[favOrigen(y.c)]++);return {...x,cnt,src}}).filter(x=>!F||x.cnt[F]>0);
+  const tot={adm:0,mail:0,sin:0};L.forEach(x=>favFuentes(x.acreedor,x.deudor).filter(y=>y.hizo===x.acreedor).forEach(y=>tot[favOrigen(y.c)]++));
+  let h=`<h3 style="text-transform:none">🤝 Favores del equipo</h3><p class="small muted">Servicios hechos por otro sin devolución. Toca uno para ver de qué cambio sale y saldarlo si ya se devolvió o no era un favor.</p>`;
+  h+=`<div class="seg segw" style="margin:6px 0 10px">${[["","Todos"],["adm",`🛠️ Por ti · ${tot.adm}`],["mail",`✉️ Correo · ${tot.mail}`],["sin",`Sin correo · ${tot.sin}`]].map(([k,t])=>`<button class="${F===k?"on":""}" data-a="favf" data-v="${k}">${t}</button>`).join("")}</div>`;
+  h+=filas.map(x=>`<div class="pa" data-a="favor2" data-v="${esc(x.acreedor)}" data-p="${esc(x.deudor)}" style="cursor:pointer;align-items:flex-start">${av(x.deudor,26)}<div class="grow"><b>${esc(x.deudor)}</b> le debe ${x.n} a <b>${esc(x.acreedor)}</b><div class="tl-chips" style="margin-top:4px">${["adm","mail","sin"].filter(k=>x.cnt[k]).map(k=>FAVTAG[k].replace("</span>",x.cnt[k]>1?` ×${x.cnt[k]}</span>`:"</span>")).join("")}</div></div><span class="muted">›</span></div>`).join("")||`<p class="small muted">${F?"Ninguna con ese filtro.":"Nadie le debe nada a nadie 👌"}</p>`;
+  if(F==="adm"&&tot.adm)h+=`<div class="card" style="margin-top:12px"><div class="small">Si eran de cuando la app aún fallaba, puedes quitarlas todas de golpe. Solo se marcan como saldadas: los cambios y el cuadrante no se tocan.</div><button class="btn no" data-a="favsaldaradm" style="width:100%;justify-content:center;margin-top:8px">✔ Saldar las ${tot.adm} hechas por ti</button></div>`;
+  return h+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}
 function sheetFavor(p,base){return ()=>{const yo=base||S.yo,f=(favores()[yo]||{})[p]||0,L=(FAVSRC[[yo,p].sort().join("|")]||[]).sort((a,b)=>a.dia<b.dia?-1:1);
   const tu=yo===S.yo;let h=`<h3 style="text-transform:none">🤝 ${tu?(f>0?`${esc(p)} te debe ${f}`:f<0?`Le debes ${-f} a ${esc(p)}`:`Estáis en paz con ${esc(p)}`):(f>0?`${esc(p)} le debe ${f} a ${esc(yo)}`:f<0?`${esc(yo)} le debe ${-f} a ${esc(p)}`:`${esc(yo)} y ${esc(p)} están en paz`)}</h3><p class="small muted">Sale de estos cambios aceptados en los que alguien hizo un servicio del otro <b>sin devolución</b>. Los que se compensan entre sí ya están descontados.</p>`;
   h+=L.map(x=>{const yoHice=x.hizo===yo,puedo=S.isOwner||yoHice,serv=esc((TIPO[x.t]||"servicio").toLowerCase());
     const frase=!tu?`<b>${esc(x.hizo)}</b> hizo la ${serv} de <b>${esc(x.por)}</b>`:yoHice?`<b>Hiciste</b> la ${serv} de <b>${esc(x.por)}</b>`:`<b>${esc(x.hizo)}</b> hizo tu ${serv}`;
     return `<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px"><div class="grow">${frase}<div class="small muted" style="text-transform:capitalize">${largo(x.dia)}</div></div>${tu?`<span class="tag ${yoHice?"s":"p"}">${yoHice?"a tu favor":"le debes"}</span>`:""}</div>
-    ${S.isOwner?favCorreo(x.c):""}${puedo?`<button class="btn sm" data-a="saldar" data-v="${esc(x.c.id)}" style="margin-top:8px">✔ Saldado / no cuenta</button>`:`<div class="small muted" style="margin-top:6px">Si ya se devolvió o no era un favor, ${esc(x.hizo)} o el administrador pueden marcarlo como saldado.</div>`}</div>`}).join("")||`<p class="small muted">No hay nada pendiente.</p>`;
+    ${S.isOwner?`<div class="tl-chips" style="margin-top:6px">${FAVTAG[favOrigen(x.c)]}</div>`+favCorreo(x.c):""}${puedo?`<button class="btn sm" data-a="saldar" data-v="${esc(x.c.id)}" style="margin-top:8px">✔ Saldado / no cuenta</button>`:`<div class="small muted" style="margin-top:6px">Si ya se devolvió o no era un favor, ${esc(x.hizo)} o el administrador pueden marcarlo como saldado.</div>`}</div>`}).join("")||`<p class="small muted">No hay nada pendiente.</p>`;
   return h+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}}
 const debeA=(a,b)=>((favores()[a]||{})[b]||0); /* >0: b le debe a a */
 function vFavores(){
@@ -3329,7 +3339,12 @@ document.addEventListener("click",async e=>{
     case "hoyserv":openSheet(sheetHoyServ(v||hoy()));break;
     case "hoyimg":compartirHoyImg(v);break;
     case "favor":openSheet(sheetFavor(v));break;
-    case "favtodos":openSheet(sheetFavTodos);break;
+    case "favtodos":S.favF="";openSheet(sheetFavTodos);break;
+    case "favf":S.favF=v;refreshSheet();break;
+    case "favsaldaradm":{if(!S.isOwner)break;favores();const ids=[...new Set(Object.values(FAVSRC).flat().filter(y=>y.c.porAdmin).map(y=>y.c.id))];if(!ids.length)break;
+      if(!S._confSaldar){S._confSaldar=1;toast(`Pulsa otra vez para saldar ${ids.length} cambio${ids.length>1?"s":""}`);setTimeout(()=>S._confSaldar=0,4000);break}S._confSaldar=0;
+      let ok=0;for(const id of ids){try{await S.db.doc("cambios/"+id).update({saldado:true,saldadoPor:S.yo||"admin",saldadoFecha:new Date().toISOString()});const c=S.cambios.find(z=>z.id===id);if(c)c.saldado=true;ok++}catch(e){}}
+      logAdmin(`Favores saldados (hechos por el admin): ${ok}`);toast(`✔ ${ok} saldado${ok>1?"s":""}`);refreshSheet();break}
     case "favor2":openSheet(sheetFavor(v,p));break;
     case "saldar":{const c=S.cambios.find(x=>x.id===v);if(!c)break;if(await w(()=>S.db.doc("cambios/"+v).update({saldado:true,saldadoPor:S.yo||"admin",saldadoFecha:new Date().toISOString()}),"Marcado como saldado ✔")){c.saldado=true;if(S.isOwner)logAdmin(`Favor saldado (cambio ${v})`);refreshSheet()}break}
     case "parte":S.parte=v||null;S.camDia=null;render();scrollTo(0,0);break;
@@ -3483,7 +3498,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     db.collection("cambios").onSnapshot(q=>{S.cambios=q.docs.map(x=>({...x.data(),id:x.id}));notificarResp();
       if(S.isOwner)for(const c of S.cambios.filter(caducado))S.db.doc("cambios/"+c.id).update({estado:"caducado",resuelto:new Date().toISOString(),motivo:movsDe(c).some(m=>m.dia<hoy())?"pasado":movsDe(c).some(m=>tarde(m.dia))?"antelacion":"plazo"}).catch(()=>{});done("x",q);render();refreshSheet()},fail("x"));
     if(S.uid)db.doc("correomil/"+S.uid).get().then(x=>{S.correoMil=x.exists?(x.data().email||null):null}).catch(()=>{});
-    if(S.uid)db.doc("firmas/"+S.uid).onSnapshot(x=>{const v=x.exists?x.data():null;S.miFirma=v&&v.png||null;if(S.tab==="aj")render()},()=>{});
+    if(S.uid)db.doc("firmas/"+S.uid).onSnapshot(x=>{const v=x.exists?x.data():null;S.miFirma=v&&v.png||null;if(S.tab==="aj")render()},()=>{});/* la barra de perfil espera a esto */
     db.collection("tel").onSnapshot(q=>{const t={};q.docs.forEach(x=>{const v=x.data();if(v&&typeof v.nombre==="string")t[x.id]={nombre:v.nombre,tel:String(v.tel||"")}});S.tel=t;render()},()=>{});
     db.collection("log").orderBy("fecha","desc").limit(60).onSnapshot(q=>{S.log=q.docs.map(x=>x.data());if(S.tab==="his")render()},()=>{});
     if(!S.isOwner)db.collection("aprobados").onSnapshot(q=>{const a={};q.docs.forEach(x=>{a[x.id]=x.data()||{}});S.aprob=a;render()},()=>{});
