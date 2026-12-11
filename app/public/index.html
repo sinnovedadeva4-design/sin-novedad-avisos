@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11j",VERSION_TXT="10 dic";
+const VERSION="2026-12-11k",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -3242,6 +3242,7 @@ document.addEventListener("click",async e=>{
   switch(a){
     case "tab":if(v!=="cal"&&!NAV.tab&&!NAV.sheet&&!NAV.esperaPop){try{history.pushState({sn:"tab"},"")}catch(_){}NAV.tab=true}
       {const ord=[...document.querySelectorAll("nav [data-a=tab]")].map(b=>b.dataset.v),a=ord.indexOf(S.tab),z=ord.indexOf(v);S._tdir=a<0||z<0||a===z?0:z>a?1:-1}
+      if(v==="par"){S.parte=null;S.camDia=null;S.invDia=null}/* tocar «Partes» siempre vuelve a la lista de partes */
       S.tab=v;closeSheet();scrollTo(0,0);if(v==="cal"){const n=new Date();S.mes=new Date(n.getFullYear(),n.getMonth(),1);irHoy()}render();if(S._tdir)deslizar(S._tdir);if(v==="cal")scrollHoy();break;
     case "otrafrase":S.fOff=(S.fOff||0)+1;renderHdr();break;
     case "savetel":{const raw=($("mitel").value||"").trim(),n=telNorm(raw);if(!n){toast("Número no válido");break}
