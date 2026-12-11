@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-10v",VERSION_TXT="10 dic";
+const VERSION="2026-12-11a",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1582,7 +1582,8 @@ function sheetFicha(p){
     h+=`<div class="sec">Año ${y}</div><div style="display:flex;gap:6px">${k4(r.g,"guardias")}${k4(r.i,"imaginarias")}${k4(rp.fin+rp.fest,"finde/festivo")}${k4(cam,"cambios")}</div>`;
     h+=`<div class="sec">Próximos servicios</div>${prox.map(d=>`<button class="opt" data-a="day" data-v="${d}"><div class="grow" style="text-transform:capitalize">${largo(d)}</div>${tTag(tipoDe(d,p))}›</button>`).join("")||`<p class="small muted">No tiene servicios próximos cargados.</p>`}`;
     if(pend)h+=`<p class="small muted">⏳ Tiene ${pend} cambio${pend>1?"s":""} pendiente${pend>1?"s":""}.</p>`;
-    if(yo)h+=`<div class="card" style="padding:10px 12px">🤝 ${yo>0?`<b>${esc(p)}</b> te debe ${yo} servicio${yo>1?"s":""}`:`Le debes ${-yo} servicio${-yo>1?"s":""} a <b>${esc(p)}</b>`}</div>`;
+    if(yo)h+=`<div class="card" data-a="favor" data-v="${esc(p)}" style="padding:10px 12px;cursor:pointer">🤝 ${yo>0?`<b>${esc(p)}</b> te debe ${yo} servicio${yo>1?"s":""}`:`Le debes ${-yo} servicio${-yo>1?"s":""} a <b>${esc(p)}</b>`} <span class="muted">›</span></div>`;
+    if(S.isOwner){const F=Object.entries(favores()[p]||{}).filter(([q,n])=>n&&q!==S.yo);if(F.length)h+=`<div class="sec">🤝 Favores de ${esc(p)}</div><div class="card" style="padding:4px 12px">${F.map(([q,n])=>`<div class="pa" data-a="favor2" data-v="${esc(q)}" data-p="${esc(p)}" style="cursor:pointer">${av(q,24)}<div class="grow">${n>0?`<b>${esc(q)}</b> le debe ${n}`:`Le debe ${-n} a <b>${esc(q)}</b>`}</div><span class="muted">›</span></div>`).join("")}</div>`}
     if(S.isOwner){const V=(S.versiones||{})[p];h+=`<div class="sec">Solo lo ves tú</div><div class="card" style="padding:8px 12px">${avisoInfo(p)||'<div class="small muted">Avisos: cargando…</div>'}<div class="small muted" style="margin-top:4px">📲 ${V?`Versión ${esc(V.version.slice(5))}${V.version===VERSION?" (al día)":" (antigua)"} · ${esc(V.movil||"")}${V.app?" · app instalada":" · navegador"} · abrió la app ${hace(V.fecha)}`:"Aún no ha abierto esta versión"}</div><div class="small muted">📱 ${tel?"+"+tel:"Sin móvil puesto"}</div></div>`}
     return h+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}}
 
@@ -2161,22 +2162,32 @@ document.addEventListener("change",async e=>{const m=e.target&&e.target.dataset&
 document.addEventListener("change",e=>{if(e.target&&e.target.id==="restf"&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value="";restaurarCopia(f)}});
 
 /* ---- 🤝 Favours: imaginarias done without return. saldo[a][b]>0 → b owes a that many ---- */
+const FAVSRC={};
 function favores(){
-  const s={};const add=(quien,aQuien)=>{s[quien]=s[quien]||{};s[aQuien]=s[aQuien]||{};s[quien][aQuien]=(s[quien][aQuien]||0)+1;s[aQuien][quien]=(s[aQuien][quien]||0)-1};
-  for(const c of S.cambios){if(c.estado!=="aceptado")continue;
-    if(esTriple(c)){for(const m of movsDe(c))if(m.extra)add(m.entra,m.sale);continue}
-    if(!(c.diaSolicitante&&c.diaOtro)){const m=movsDe(c).find(x=>!c.extra||x.dia!==c.extra.dia);if(m)add(m.entra,m.sale)}
-    if(c.extra)add(c.extra.a,c.extra.de)}
+  const s={};for(const k in FAVSRC)delete FAVSRC[k];
+  const add=(quien,aQuien,c,m)=>{if(!quien||!aQuien||quien===aQuien)return;s[quien]=s[quien]||{};s[aQuien]=s[aQuien]||{};s[quien][aQuien]=(s[quien][aQuien]||0)+1;s[aQuien][quien]=(s[aQuien][quien]||0)-1;
+    const key=[quien,aQuien].sort().join("|");(FAVSRC[key]=FAVSRC[key]||[]).push({c,dia:m.dia,t:m.t,hizo:quien,por:aQuien})};
+  for(const c of S.cambios){if(c.estado!=="aceptado"||c.saldado)continue;
+    if(esTriple(c)){for(const m of movsDe(c))if(m.extra)add(m.entra,m.sale,c,m);continue}
+    if(!(c.diaSolicitante&&c.diaOtro)){const m=movsDe(c).find(x=>!c.extra||x.dia!==c.extra.dia);if(m)add(m.entra,m.sale,c,m)}
+    if(c.extra)add(c.extra.a,c.extra.de,c,{dia:c.extra.dia,t:c.extra.tipo})}
   return s}
+function sheetFavor(p,base){return ()=>{const yo=base||S.yo,f=(favores()[yo]||{})[p]||0,L=(FAVSRC[[yo,p].sort().join("|")]||[]).sort((a,b)=>a.dia<b.dia?-1:1);
+  const tu=yo===S.yo;let h=`<h3 style="text-transform:none">🤝 ${tu?(f>0?`${esc(p)} te debe ${f}`:f<0?`Le debes ${-f} a ${esc(p)}`:`Estáis en paz con ${esc(p)}`):(f>0?`${esc(p)} le debe ${f} a ${esc(yo)}`:f<0?`${esc(yo)} le debe ${-f} a ${esc(p)}`:`${esc(yo)} y ${esc(p)} están en paz`)}</h3><p class="small muted">Sale de estos cambios aceptados en los que alguien hizo un servicio del otro <b>sin devolución</b>. Los que se compensan entre sí ya están descontados.</p>`;
+  h+=L.map(x=>{const yoHice=x.hizo===yo,puedo=S.isOwner||yoHice,serv=esc((TIPO[x.t]||"servicio").toLowerCase());
+    const frase=!tu?`<b>${esc(x.hizo)}</b> hizo la ${serv} de <b>${esc(x.por)}</b>`:yoHice?`<b>Hiciste</b> la ${serv} de <b>${esc(x.por)}</b>`:`<b>${esc(x.hizo)}</b> hizo tu ${serv}`;
+    return `<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px"><div class="grow">${frase}<div class="small muted" style="text-transform:capitalize">${largo(x.dia)}</div></div>${tu?`<span class="tag ${yoHice?"s":"p"}">${yoHice?"a tu favor":"le debes"}</span>`:""}</div>
+    ${puedo?`<button class="btn sm" data-a="saldar" data-v="${esc(x.c.id)}" style="margin-top:8px">✔ Saldado / no cuenta</button>`:`<div class="small muted" style="margin-top:6px">Si ya se devolvió o no era un favor, ${esc(x.hizo)} o el administrador pueden marcarlo como saldado.</div>`}</div>`}).join("")||`<p class="small muted">No hay nada pendiente.</p>`;
+  return h+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}}
 const debeA=(a,b)=>((favores()[a]||{})[b]||0); /* >0: b le debe a a */
 function vFavores(){
   const f=favores()[S.yo]||{},meDeben=Object.entries(f).filter(([,n])=>n>0),debo=Object.entries(f).filter(([,n])=>n<0);
   if(!meDeben.length&&!debo.length)return "";
-  const im=n=>`${n} imaginaria${n>1?"s":""}`;
+  const im=n=>`${n} servicio${n>1?"s":""}`;
   let h=`<div class="sec">🤝 Favores</div><div class="card" style="padding:8px 12px">`;
-  h+=meDeben.map(([p,n])=>`<div class="pa">${av(p,26)}<div class="grow"><b>${esc(p)}</b> te debe ${im(n)}</div><span class="tag s">a tu favor</span></div>`).join("");
-  h+=debo.map(([p,n])=>`<div class="pa">${av(p,26)}<div class="grow">Le debes ${im(-n)} a <b>${esc(p)}</b></div><span class="tag p">pendiente</span></div>`).join("");
-  return h+`<p class="small muted" style="margin:6px 0 2px">Cuenta las imaginarias hechas sin devolver. Cuando os la devolvéis (otra sin devolver al revés), se salda sola.</p></div>`}
+  h+=meDeben.map(([p,n])=>`<div class="pa" data-a="favor" data-v="${esc(p)}" style="cursor:pointer">${av(p,26)}<div class="grow"><b>${esc(p)}</b> te debe ${im(n)}</div><span class="tag s">a tu favor</span><span class="muted">›</span></div>`).join("");
+  h+=debo.map(([p,n])=>`<div class="pa" data-a="favor" data-v="${esc(p)}" style="cursor:pointer">${av(p,26)}<div class="grow">Le debes ${im(-n)} a <b>${esc(p)}</b></div><span class="tag p">pendiente</span><span class="muted">›</span></div>`).join("");
+  return h+`<p class="small muted" style="margin:6px 0 2px">Cuenta los servicios hechos por otro sin devolución. Toca uno para ver de qué cambio sale. Si ya se devolvió o no era un favor, el que lo hizo puede marcarlo como saldado.</p></div>`}
 /* ---- ⏱️ Cuenta atrás al próximo servicio ---- */
 function relevoMs(k){const [hh,mm]=String(S.relevo||"08:00").split(":").map(Number),d=parse(k);d.setHours(hh||0,mm||0,0,0);return d.getTime()}
 function servAhora(){const now=Date.now();for(const k of [addDays(hoy(),-1),hoy()]){const t=tipoDe(k,S.yo);if(!SWAP(t))continue;const ini=relevoMs(k),fin=ini+864e5;if(now>=ini&&now<fin)return {k,ini,fin}}return null}
@@ -3302,6 +3313,9 @@ document.addEventListener("click",async e=>{
     case "genpdf":await genPDF();break;
     case "hoyserv":openSheet(sheetHoyServ(v||hoy()));break;
     case "hoyimg":compartirHoyImg(v);break;
+    case "favor":openSheet(sheetFavor(v));break;
+    case "favor2":openSheet(sheetFavor(v,p));break;
+    case "saldar":{const c=S.cambios.find(x=>x.id===v);if(!c)break;if(await w(()=>S.db.doc("cambios/"+v).update({saldado:true,saldadoPor:S.yo||"admin",saldadoFecha:new Date().toISOString()}),"Marcado como saldado ✔")){c.saldado=true;if(S.isOwner)logAdmin(`Favor saldado (cambio ${v})`);refreshSheet()}break}
     case "parte":S.parte=v||null;S.camDia=null;render();scrollTo(0,0);break;
     case "camdia":S.camDia=v;render();break;
     case "camdel":{const k=S.camDia||camDiaActual(),T=camTurnos(k);if(!camPuede(k))break;T.splice(Number(v),1);camGuardar(k,T,"Turno quitado");break}
