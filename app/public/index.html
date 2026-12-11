@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11k",VERSION_TXT="10 dic";
+const VERSION="2026-12-11l",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2066,7 +2066,7 @@ function vCamaras(){
   h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="camdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${n===0?"Guardia de hoy":n===-1?"Guardia de ayer":n===1?"Guardia de mañana":"Guardia"} · noche del ${parse(k).getDate()} al ${parse(addDays(k,1)).getDate()}</div></div><button class="ib" data-a="camdia" data-v="${addDays(k,1)}">›</button></div>`;
   if(!gente.length)return h+`<div class="card small muted">Ese día no hay nadie de guardia en el cuadrante.</div>`;
   h+=`<div class="card" style="padding:4px 14px">`+T.map((t,i)=>{const nt=camNoche(t),opts=[...new Set([...gente,t.p])].map(p=>`<option value="${esc(p)}" ${p===t.p?"selected":""}>${esc(p)}</option>`).join("");
-    return `<div class="camt ${nt?"n":""}"><div class="hh">${t.d} – ${t.h}<small>${t.d==="07:00"?"El que no baja al puesto":nt?"Noche":"Día"}</small></div>${ed?`<select data-camp="${i}" data-k="${k}">${opts}</select>`:`<div class="row" style="gap:8px">${av(t.p,26)}<b>${esc(t.p)}</b></div>`}${ed?`<button class="ib" data-a="camdel" data-v="${i}" title="Quitar turno" style="opacity:.6">✕</button>`:"<span></span>"}</div>`}).join("")+`</div>`;
+    return `<div class="camt ${nt?"n":""}"><div class="hh" ${ed?`data-a="camhora" data-v="${i}" style="cursor:pointer"`:""}>${t.d} – ${t.h}${ed?' <span style="font-size:12px;opacity:.6">✏️</span>':""}<small>${t.d==="07:00"?"El que no baja al puesto":nt?"Noche":"Día"}</small></div>${ed?`<select data-camp="${i}" data-k="${k}">${opts}</select>`:`<div class="row" style="gap:8px">${av(t.p,26)}<b>${esc(t.p)}</b></div>`}${ed?`<button class="ib" data-a="camdel" data-v="${i}" title="Quitar turno" style="opacity:.6">✕</button>`:"<span></span>"}</div>`}).join("")+`</div>`;
   {const H=camHoras(T),fh=m=>`${Math.floor(m/60)}h${m%60?String(m%60).padStart(2,"0"):""}`;h+=`<div class="tl-chips" style="margin:8px 2px 0">${Object.entries(H).map(([p,m])=>`<span class="tl-chip">${esc(p)} · ${fh(m)}</span>`).join("")}</div>`}
   h+=`<div class="small muted" style="margin:6px 2px 10px">${c&&c.por?`Cambiado por <b>${esc(c.por)}</b> · ${new Date(c.fecha).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:"Repartido por antigüedad y a partes iguales. Si os hacéis un favor, cambia quién hace cada turno."}</div>`;
   if(ed){h+=`<details class="card" style="padding:10px 14px"><summary style="cursor:pointer;font-weight:700">➕ Añadir un turno</summary><div class="small muted" style="margin:6px 0">Para partir un turno o apuntar uno extra. Quita con ✕ los que sobren.</div><div class="field" style="align-items:center;flex-wrap:wrap"><input id="camd" type="time" value="09:00" style="max-width:110px"><span class="muted">a</span><input id="camh" type="time" value="12:00" style="max-width:110px"><select id="camp" style="flex:1;min-width:120px">${gente.map(p=>`<option>${esc(p)}</option>`).join("")}</select><button class="btn pri sm" data-a="camadd" data-v="${k}">Añadir</button></div></details>`;
@@ -2110,6 +2110,10 @@ async function camCorreo(k){if(!S.uid)return;if(!S.correoMil){openSheet(sheetCor
     await S.db.doc(`correos/${id}/adj/0`).set({nombre:camNombre(k),data:(await blobDataURL(b)).split(",")[1]});
     await S.db.doc("correos/"+id).set({tipo:"camaras",uid:S.uid,asunto:`Horario de vigilancia de cámaras · ${largo(k)}`,texto:`Se adjunta el horario de vigilancia de cámaras de seguridad de la guardia del ${largo(k)}.\n\nEnviado desde Sin Novedad por ${S.yo||""}.`,creado:new Date().toISOString()});
     toast(`📧 En camino a ${S.correoMil} · llega en unos minutos`)}catch(e){toast("No se pudo enviar: "+(e.message||e))}}
+function sheetCamHora(k,i){return ()=>{const t=camTurnos(k)[i];if(!t)return "";return `<h3 style="text-transform:none">✏️ Cambiar horas del turno</h3><p class="small muted">${esc(t.p)} · ${largo(k)}</p>
+  <div class="field" style="align-items:center;gap:8px"><input id="camed" type="time" value="${t.d}" style="max-width:120px"><span class="muted">a</span><input id="cameh" type="time" value="${t.h}" style="max-width:120px"></div>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="camaj" checked> Ajustar también el turno de antes y el de después para que no queden huecos</label>
+  <div class="btns"><button class="btn pri" data-a="camhorasave" data-v="${i}" data-p="${k}">Guardar</button><button class="btn" data-a="close">Cancelar</button></div>`}}
 function sheetCamAyuda(){return `<h3 style="text-transform:none">🖨️ Pasar la hoja al ordenador de la guardia</h3>
   <div class="sec">📲 Por Bluetooth (Android)</div><div class="card small"><ol style="margin:0;padding-left:18px;line-height:1.7">
   <li><b>En el ordenador:</b> Configuración → Bluetooth y dispositivos → <b>Enviar o recibir archivos por Bluetooth</b> → <b>Recibir archivos</b>. Se queda esperando.</li>
@@ -3401,6 +3405,10 @@ document.addEventListener("click",async e=>{
     case "saldar":{const c=S.cambios.find(x=>x.id===v);if(!c)break;if(await w(()=>S.db.doc("cambios/"+v).update({saldado:true,saldadoPor:S.yo||"admin",saldadoFecha:new Date().toISOString()}),"Marcado como saldado ✔")){c.saldado=true;if(S.isOwner)logAdmin(`Favor saldado (cambio ${v})`);refreshSheet()}break}
     case "parte":S.parte=v||null;S.camDia=null;S.invDia=null;render();scrollTo(0,0);break;
     case "camdia":S.camDia=v;render();break;
+    case "camhora":{const k=S.camDia||camDiaActual();if(camPuede(k))openSheet(sheetCamHora(k,Number(v)));break}
+    case "camhorasave":{const k=p,i=Number(v),T=camTurnos(k),d=$("camed").value,hh=$("cameh").value;if(!T[i]||!d||!hh||!camPuede(k)){toast("Pon las dos horas");break}if(d===hh){toast("El turno no puede empezar y acabar a la misma hora");break}
+      const o=T[i];if($("camaj").checked){if(T[i+1]&&T[i+1].d===o.h)T[i+1]={...T[i+1],d:hh};if(T[i-1]&&T[i-1].h===o.d)T[i-1]={...T[i-1],h:d}}
+      T[i]={...o,d,h:hh};closeSheet();camGuardar(k,T,`Turno: ${d}–${hh}`);break}
     case "invdia":S.invDia=v;render();break;
     case "invpdf":invCompartir(v);break;
     case "invedit":if(S.isOwner)openSheet(sheetInvEdit);break;
