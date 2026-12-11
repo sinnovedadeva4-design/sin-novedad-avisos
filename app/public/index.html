@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11b",VERSION_TXT="10 dic";
+const VERSION="2026-12-11c",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2172,6 +2172,17 @@ function favores(){
     if(!(c.diaSolicitante&&c.diaOtro)){const m=movsDe(c).find(x=>!c.extra||x.dia!==c.extra.dia);if(m)add(m.entra,m.sale,c,m)}
     if(c.extra)add(c.extra.a,c.extra.de,c,{dia:c.extra.dia,t:c.extra.tipo})}
   return s}
+const ENVC={};
+function favCorreo(c){/* 🛡️ Solo admin: datos del cambio y el correo que se mandó a seguridad */
+  if(!(c.id in ENVC)){ENVC[c.id]=null;S.db.doc("enviados/"+c.id).get().then(x=>{ENVC[c.id]=x.exists?x.data():false;refreshSheet()}).catch(()=>{ENVC[c.id]=false})}
+  const e=ENVC[c.id],fx=t=>t?new Date(t).toLocaleString("es-ES",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  let h=`<details style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:700">📋 Detalle del cambio${c.correo?" y correo a seguridad":""}</summary><div class="small" style="margin-top:6px;line-height:1.55">`;
+  h+=`Lo pidió <b>${esc(c.solicita||"?")}</b>${c.otro?` a <b>${esc(c.otro)}</b>`:""}${c.creado?` el ${fx(c.creado)}`:""}.${c.resuelto?` Aceptado el ${fx(c.resuelto)}.`:""}${c.porAdmin?" Hecho por el administrador.":""}`;
+  if(c.motivo)h+=`<br>Motivo: <i>${esc(c.motivo)}</i>`;
+  h+=`<br>Movimientos: ${movsDe(c).map(m=>`${esc(m.entra)} hace la ${esc((TIPO[m.t]||"").toLowerCase())} del ${esc(medio(m.dia))} de ${esc(m.sale)}`).join("; ")}.`;
+  if(c.correo){const m=correoOficina(c);h+=`<div class="card" style="margin:8px 0 0;padding:9px 11px;background:var(--s2)"><div class="small muted">✉️ Enviado a seguridad · ${fx(typeof c.correo==="string"?c.correo:(e&&e.fecha))}</div><div style="font-weight:800;margin:3px 0">${esc((e&&e.asunto)||m.asunto)}</div><div class="small">${esc(m.texto.replace(/^(Buenos días|Buenas tardes|Buenas noches)/,()=>{const hr=new Date(typeof c.correo==="string"?c.correo:Date.now()).getHours();return hr>=6&&hr<14?"Buenos días":hr>=14&&hr<21?"Buenas tardes":"Buenas noches"}))}</div>${e&&(e.adjuntos||[]).length?`<div class="tl-chips" style="margin-top:6px">${e.adjuntos.map(n=>`<span class="tl-chip">📄 ${esc(n)}</span>`).join("")}${e.justificante?'<span class="tl-chip p">📎 Justificante</span>':""}</div>`:e===null?'<div class="small muted">Cargando adjuntos…</div>':""}</div>`}
+  else h+=`<br><span class="muted">✉️ De este cambio no se mandó correo a seguridad${c.sinCorreo?" (por orden del mando)":""}.</span>`;
+  return h+`</div></details>`}
 function favParejas(){const f=favores(),L=[];for(const a in f)for(const [b,n] of Object.entries(f[a]))if(n>0)L.push({acreedor:a,deudor:b,n});return L.sort((x,y)=>y.n-x.n||x.deudor.localeCompare(y.deudor))}
 function sheetFavTodos(){const L=favParejas();return `<h3 style="text-transform:none">🤝 Favores del equipo</h3><p class="small muted">Servicios hechos por otro sin devolución. Toca uno para ver de qué cambio sale y saldarlo si ya se devolvió o no era un favor.</p>`+
   (L.map(x=>`<div class="pa" data-a="favor2" data-v="${esc(x.acreedor)}" data-p="${esc(x.deudor)}" style="cursor:pointer">${av(x.deudor,26)}<div class="grow"><b>${esc(x.deudor)}</b> le debe ${x.n} a <b>${esc(x.acreedor)}</b></div><span class="muted">›</span></div>`).join("")||`<p class="small muted">Nadie le debe nada a nadie 👌</p>`)+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}
@@ -2180,7 +2191,7 @@ function sheetFavor(p,base){return ()=>{const yo=base||S.yo,f=(favores()[yo]||{}
   h+=L.map(x=>{const yoHice=x.hizo===yo,puedo=S.isOwner||yoHice,serv=esc((TIPO[x.t]||"servicio").toLowerCase());
     const frase=!tu?`<b>${esc(x.hizo)}</b> hizo la ${serv} de <b>${esc(x.por)}</b>`:yoHice?`<b>Hiciste</b> la ${serv} de <b>${esc(x.por)}</b>`:`<b>${esc(x.hizo)}</b> hizo tu ${serv}`;
     return `<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px"><div class="grow">${frase}<div class="small muted" style="text-transform:capitalize">${largo(x.dia)}</div></div>${tu?`<span class="tag ${yoHice?"s":"p"}">${yoHice?"a tu favor":"le debes"}</span>`:""}</div>
-    ${puedo?`<button class="btn sm" data-a="saldar" data-v="${esc(x.c.id)}" style="margin-top:8px">✔ Saldado / no cuenta</button>`:`<div class="small muted" style="margin-top:6px">Si ya se devolvió o no era un favor, ${esc(x.hizo)} o el administrador pueden marcarlo como saldado.</div>`}</div>`}).join("")||`<p class="small muted">No hay nada pendiente.</p>`;
+    ${S.isOwner?favCorreo(x.c):""}${puedo?`<button class="btn sm" data-a="saldar" data-v="${esc(x.c.id)}" style="margin-top:8px">✔ Saldado / no cuenta</button>`:`<div class="small muted" style="margin-top:6px">Si ya se devolvió o no era un favor, ${esc(x.hizo)} o el administrador pueden marcarlo como saldado.</div>`}</div>`}).join("")||`<p class="small muted">No hay nada pendiente.</p>`;
   return h+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}}
 const debeA=(a,b)=>((favores()[a]||{})[b]||0); /* >0: b le debe a a */
 function vFavores(){
