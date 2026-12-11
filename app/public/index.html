@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11l",VERSION_TXT="10 dic";
+const VERSION="2026-12-11m",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2057,7 +2057,7 @@ function vPartes(){
   if(S.parte==="inv")return vInventario();
   let h=`<div class="mnav"><h2>Partes</h2></div><p class="small muted" style="margin-top:-4px">Los papeles de la guardia, rellenos solos con quien está de servicio.</p>`;
   h+=`<button class="card ptcat" data-a="parte" data-v="cam"><span class="pic">🎥</span><div class="grow"><b>Horario de cámaras</b><div class="small muted">Las 24 h repartidas por antigüedad · hoja lista para imprimir</div></div><span class="muted">›</span></button>`;
-  h+=`<button class="card ptcat" data-a="parte" data-v="inv"><span class="pic">📋</span><div class="grow"><b>Inventario cuerpo de guardia</b><div class="small muted">Firmado por los jefes de guardia saliente y entrante · fecha del día siguiente</div></div><span class="muted">›</span></button>`;
+  h+=`<button class="card ptcat" data-a="parte" data-v="inv"><span class="pic">📋</span><div class="grow"><b>Inventario cuerpo de guardia</b><div class="small muted">🔒 Confidencial · se envía firmado al correo oficial</div></div><span class="muted">›</span></button>`;
   h+=`<div class="card ptcat off"><span class="pic">🚗</span><div class="grow"><b>Entrada de vehículos</b><div class="small muted">Próximamente</div></div></div>`;
   return h}
 function vCamaras(){
@@ -2127,7 +2127,11 @@ document.addEventListener("change",e=>{const el=e.target;if(!el||el.dataset.camp
 
 /* ---- 📋 Partes: Inventario cuerpo de guardia (la lista vive en la base de datos, nunca en el código público) ---- */
 const INV={texto:null,cargado:false,por:"",fecha:""};
-function invCargar(force){if(INV.cargado&&!force)return;INV.cargado=true;S.db.doc("inventario/plantilla").get().then(x=>{const v=x.exists?x.data():{};INV.texto=v.texto||"";INV.por=v.por||"";INV.fecha=v.fecha||"";if(S.tab==="par")render();refreshSheet()}).catch(()=>{INV.texto="";if(S.tab==="par")render()})}
+function invCargar(force){if(!S.isOwner||(INV.cargado&&!force))return;INV.cargado=true;/* 🔒 solo el administrador lee la lista */
+  S.db.doc("inventario/plantilla").get().then(x=>{const v=x.exists?x.data():{};INV.texto=v.texto||"";INV.por=v.por||"";INV.fecha=v.fecha||"";if(S.tab==="par")render();refreshSheet()}).catch(()=>{INV.texto="";if(S.tab==="par")render()});
+  S.db.doc("inventario/config").get().then(x=>{INV.para=(x.exists&&x.data().para)||"";if(S.tab==="par")render()}).catch(()=>{INV.para=""})}
+async function invPedir(k){if(!S.uid||S.obs)return;if(!S.invEnvio){toast("El administrador aún no ha configurado el correo de destino");return}
+  if(await w(()=>S.db.doc(`correos/inv_${k}_${S.uid}`).set({tipo:"inventario",uid:S.uid,dia:k,nombre:S.yo||"",creado:new Date().toISOString()}),"📧 Inventario en camino · llega en unos minutos")){S._invPed=S._invPed||{};S._invPed[k]=1;render()}}
 function invFilas(t){const L=[];for(const raw of String(t||"").split(/\r?\n/)){const l=raw.trim();if(!l)continue;
   if(l.startsWith("##")){const [a,b,c]=l.replace(/^##\s*/,"").split("|").map(x=>x.trim());L.push({k:"sec",a:a||"",b:b||"CANTIDAD",c:c||"OBSERVACIONES"})}
   else if(l.startsWith("!")){const [a,b,c]=l.replace(/^!\s*/,"").split("|").map(x=>x.trim());L.push({k:"neg",a:a||"",b:b||"",c:c||""})}
@@ -2137,11 +2141,17 @@ function vInventario(){invCargar();const k=S.invDia||camDiaActual(),n=faltan(k),
   let h=`<div class="mnav"><h2>📋 Inventario</h2><button class="btn sm" data-a="parte" data-v="">‹ Partes</button></div>`;
   h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="invdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${n===0?"Guardia de hoy":n===-1?"Guardia de ayer":n===1?"Guardia de mañana":"Guardia"} · se firma el ${parse(addDays(k,1)).getDate()} de ${MESES[parse(addDays(k,1)).getMonth()].toLowerCase()}</div></div><button class="ib" data-a="invdia" data-v="${addDays(k,1)}">›</button></div>`;
   h+=`<div class="card"><div class="row" style="gap:10px"><div class="grow"><div class="small muted">Saliente · entregué</div><div class="row" style="gap:6px;margin-top:4px">${sal?av(sal,24)+`<b>${esc(sal)}</b>`:'<span class="muted">—</span>'}</div></div><div class="grow"><div class="small muted">Entrante · recibí</div><div class="row" style="gap:6px;margin-top:4px">${ent?av(ent,24)+`<b>${esc(ent)}</b>`:'<span class="muted">—</span>'}</div></div></div><div class="small muted" style="margin-top:8px">Firma el jefe (el más antiguo) de cada guardia, con la firma guardada en su perfil.</div></div>`;
+  if(!S.isOwner){/* 🔒 los demás no ven la lista: solo piden que el robot la genere y la envíe */
+    h+=`<div class="card small" style="line-height:1.55">🔒 El inventario es confidencial: no se puede ver ni descargar desde la app. Al pulsar el botón, se genera con las firmas y se envía directamente al correo oficial configurado por el administrador.</div>`;
+    if(S.obs)return h;
+    h+=S.invEnvio?`<button class="btn pri" data-a="invpedir" data-v="${k}" style="width:100%;justify-content:center">${(S._invPed||{})[k]?"✔ Pedido · ":"📧 "}Enviar el inventario de esta guardia</button><div class="small muted" style="text-align:center;margin-top:6px">Llega en unos minutos (lo envía el robot en su próxima pasada).</div>`:`<div class="card small muted">El administrador todavía no ha configurado a qué correo se envía.</div>`;
+    return h}
   if(INV.texto===null)return h+SKEL("x");
   const F=invFilas(INV.texto);
   if(!F.length){h+=`<div class="card small muted">Todavía no hay inventario cargado.${S.isOwner?" Pulsa «✏️ Editar inventario» y pega la lista.":" El administrador tiene que cargarlo."}</div>`}
-  else{h+=`<button class="btn pri" data-a="invpdf" data-v="${k}" style="width:100%;justify-content:center">📄 Ver / compartir / imprimir el inventario (PDF)</button><button class="btn sm" data-a="camayuda" style="width:100%;justify-content:center;margin-top:8px">❓ ¿Cómo lo paso al ordenador de la guardia?</button>`;
+  else{h+=`<button class="btn pri" data-a="invpedir" data-v="${k}" style="width:100%;justify-content:center" ${S.invEnvio?"":"disabled"}>📧 Enviar el inventario de esta guardia</button><button class="btn sm" data-a="invpdf" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px">👁️ Vista previa (solo tú)</button>`;
     h+=`<details class="card" style="padding:10px 14px;margin-top:12px"><summary style="cursor:pointer;font-weight:700">👁️ Ver la lista (${F.filter(f=>f.k!=="sec").length} líneas)</summary><div class="small" style="margin-top:8px">${F.map(f=>f.k==="sec"?`<div class="sec" style="margin:10px 0 4px">${esc(f.a)}</div>`:`<div class="row" style="gap:8px;padding:3px 0;border-bottom:1px solid var(--line)"><span class="grow" style="${f.k==="neg"?"font-weight:800":""}">${esc(f.a)}</span><b style="min-width:42px;text-align:right">${esc(f.b)}</b>${f.c?`<span class="muted" style="max-width:40%;text-align:right">${esc(f.c)}</span>`:""}</div>`).join("")}</div></details>`}
+  h+=`<div class="card" style="margin-top:12px"><b>📧 Correo de destino</b><div class="small muted">A dónde se envía cuando alguien lo pide (tiene que acabar en <b>mde.es</b>). Nadie más lo ve.</div><div class="field" style="margin-top:8px"><input id="invpara" type="email" inputmode="email" placeholder="buzon@ea.mde.es" value="${esc(INV.para||"")}"><button class="btn pri sm" data-a="invparasave">Guardar</button></div>${INV.para?"":`<div class="small" style="margin-top:6px;color:var(--pend)">Sin configurar: de momento nadie puede enviarlo.</div>`}</div>`;
   if(S.isOwner)h+=`<button class="btn" data-a="invedit" style="width:100%;justify-content:center;margin-top:10px">✏️ Editar inventario</button>${INV.fecha?`<div class="small muted" style="text-align:center;margin-top:6px">Última edición: ${esc(INV.por||"")} · ${new Date(INV.fecha).toLocaleDateString("es-ES")}</div>`:""}`;
   return h}
 function sheetInvEdit(){return `<h3 style="text-transform:none">✏️ Inventario cuerpo de guardia</h3><p class="small muted">Una línea por fila, con <b>|</b> entre columnas:<br><code>## ARMAMENTO | CANTIDAD | OBSERVACIONES</code> → cabecera de sección<br><code>! PISTOLA HK USP | 5 |</code> → fila en negrita<br><code>TONFAS | 3 |</code> → fila normal<br>Solo lo ven los de la app; no se guarda en el código público.</p><textarea id="invtxt" style="width:100%;min-height:340px;font:12px/1.45 ui-monospace,monospace;background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px">${esc(INV.texto||"")}</textarea><div class="btns"><button class="btn pri" data-a="invsave">Guardar</button><button class="btn" data-a="close">Cancelar</button></div>`}
@@ -3410,7 +3420,10 @@ document.addEventListener("click",async e=>{
       const o=T[i];if($("camaj").checked){if(T[i+1]&&T[i+1].d===o.h)T[i+1]={...T[i+1],d:hh};if(T[i-1]&&T[i-1].h===o.d)T[i-1]={...T[i-1],h:d}}
       T[i]={...o,d,h:hh};closeSheet();camGuardar(k,T,`Turno: ${d}–${hh}`);break}
     case "invdia":S.invDia=v;render();break;
-    case "invpdf":invCompartir(v);break;
+    case "invpdf":if(S.isOwner)invCompartir(v);break;
+    case "invpedir":invPedir(v);break;
+    case "invparasave":{if(!S.isOwner)break;const v2=String(($("invpara")||{}).value||"").trim().toLowerCase();if(v2&&!/^[a-z0-9._%+-]+@([a-z0-9-]+\.)*mde\.es$/.test(v2)){toast("Tiene que ser un correo …mde.es");break}
+      if(await w(()=>S.db.doc("inventario/config").set({para:v2}),v2?"Destino guardado ✔":"Destino quitado")){INV.para=v2;await S.db.doc("app/ajustes").set({invEnvio:!!v2},{merge:true}).catch(()=>{});S.invEnvio=!!v2;logAdmin(`Destino del inventario: ${v2||"(ninguno)"}`);render()}break}
     case "invedit":if(S.isOwner)openSheet(sheetInvEdit);break;
     case "invsave":{if(!S.isOwner)break;const t=($("invtxt")||{}).value||"";if(t.length>40000){toast("Demasiado largo");break}const v2={texto:t,por:S.yo||"admin",fecha:new Date().toISOString()};if(await w(()=>S.db.doc("inventario/plantilla").set(v2),"Inventario guardado ✔")){Object.assign(INV,v2);logAdmin("Inventario editado");closeSheet();render()}break}
     case "camdel":{const k=S.camDia||camDiaActual(),T=camTurnos(k);if(!camPuede(k))break;T.splice(Number(v),1);camGuardar(k,T,"Turno quitado");break}
@@ -3568,7 +3581,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
     if(!S.isOwner)db.collection("aprobados").onSnapshot(q=>{const a={};q.docs.forEach(x=>{a[x.id]=x.data()||{}});S.aprob=a;render()},()=>{});
   }
   db.doc("app/plazos").onSnapshot(s=>{S.plazos=s.exists?(s.data().meses||{}):{};render()},()=>{});
-  db.doc("app/ajustes").onSnapshot(s=>{S.cerrado=!!(s.exists&&s.data().cerrado);S.anexo=!!(s.exists&&s.data().anexo);S.avisoPlazo=(s.exists&&s.data().avisoPlazo)||"";S.firmaDig=!!(s.exists&&s.data().firmaDig);S.relevo=(s.exists&&s.data().relevo)||"08:00";idDone("a");render()},()=>{idDone("a");render()});
+  db.doc("app/ajustes").onSnapshot(s=>{S.cerrado=!!(s.exists&&s.data().cerrado);S.anexo=!!(s.exists&&s.data().anexo);S.avisoPlazo=(s.exists&&s.data().avisoPlazo)||"";S.firmaDig=!!(s.exists&&s.data().firmaDig);S.relevo=(s.exists&&s.data().relevo)||"08:00";S.invEnvio=!!(s.exists&&s.data().invEnvio);idDone("a");render()},()=>{idDone("a");render()});
   if(S.isOwner){
     db.collection("aprobados").onSnapshot(q=>{const a={};q.docs.forEach(x=>{a[x.id]=x.data()||{}});S.aprob=a;idDone("p");setYo();render();refreshSheet()},()=>{idDone("p");render()});
     db.collection("solicitudes").onSnapshot(q=>{const r={};q.docs.forEach(x=>{r[x.id]=x.data()||{}});S.solic=r;idDone("r");render();refreshSheet()},()=>{idDone("r");render()});
