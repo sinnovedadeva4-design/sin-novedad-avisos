@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11g",VERSION_TXT="10 dic";
+const VERSION="2026-12-11h",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2154,11 +2154,13 @@ async function invPDF(k){
       if(f.b)cen(f.b,R,fs,x0+w1+w2/2,ty,w2-4);if(f.c)cen(f.c,R,fs,x0+w1+w2+w3/2,ty,w3-4)}
     pg.drawLine({start:{x:x0+w1,y:y},end:{x:x0+w1,y:yb},thickness:.5,color:K});pg.drawLine({start:{x:x0+w1+w2,y:y},end:{x:x0+w1+w2,y:yb},thickness:.5,color:K});y=yb}
   const d=parse(addDays(k,1));y-=12;
-  pg.drawText(`Guardia de Seguridad del ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`,{x:x0+4,y,size:9,font:R,color:K});pg.drawText("(fecha de la firma)",{x:x0+300,y,size:8.5,font:R,color:K});
+  cen(`Guardia de Seguridad del ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}   (fecha de la firma)`,R,9,297.6,y);
   y-=13;pg.drawText("SALIENTES   ENTREGUÉ :",{x:x0+60,y,size:9,font:BB,color:K});pg.drawText("ENTRANTES    RECIBÍ :",{x:x0+330,y,size:9,font:BB,color:K});
   const firma=async(p,cx)=>{if(!p||!F[p])return;try{const im=await doc.embedPng(F[p].split(",")[1]),sc=Math.min(44/im.height,150/im.width);pg.drawImage(im,{x:cx-im.width*sc/2,y:y-58,width:im.width*sc,height:im.height*sc})}catch(e){}};
   await firma(jefe(k),x0+120);await firma(jefe(addDays(k,1)),x0+385);
-  y-=72;cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+120,y);cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+385,y);
+  const nom=p=>p?[emp(p),p].filter(Boolean).join(" "):"";
+  y-=70;cen(nom(jefe(k)),R,9,x0+120,y,200);cen(nom(jefe(addDays(k,1))),R,9,x0+385,y,200);
+  y-=14;cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+120,y);cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+385,y);
   return new Blob([await doc.save()],{type:"application/pdf"})}
 async function invCompartir(k){toast("Preparando el inventario…");let b;try{b=await invPDF(k)}catch(e){toast("No se pudo crear: "+(e.message||e));return}
   const file=new File([b],`Inventario_cuerpo_guardia_${addDays(k,1)}.pdf`,{type:"application/pdf"});
