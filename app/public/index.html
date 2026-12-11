@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11c",VERSION_TXT="10 dic";
+const VERSION="2026-12-11d",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2090,7 +2090,7 @@ async function camPDF(k){
     const im=await png(t.p);if(im){const hmax=rh-2.5,wmax=cw-10,sc=Math.min(hmax/im.height,wmax/im.width);pg.drawImage(im,{x:x0+cw*2.5-im.width*sc/2,y:y+1.2,width:im.width*sc,height:im.height*sc})}}
   const jf=jefe(k);{const im=jf&&await png(jf);if(im){const sc=Math.min(40/im.height,150/im.width);pg.drawImage(im,{x:297.6-im.width*sc/2,y:bot-70,width:im.width*sc,height:im.height*sc})}}
   cen("El MTM más antiguo de la Guardia de Seguridad",R,11,297.6,bot-92);
-  const d=parse(k);cen(`Roses, a ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`,R,11,297.6,bot-150);
+  const d=parse(addDays(k,1));/* se firma a la mañana siguiente, al salir de guardia */cen(`Roses, a ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`,R,11,297.6,bot-150);
   return new Blob([await doc.save()],{type:"application/pdf"})}
 const camNombre=k=>`Horario_camaras_${k}.pdf`;
 async function camCompartir(k){toast("Preparando la hoja…");let b;try{b=await camPDF(k)}catch(e){toast("No se pudo crear la hoja: "+(e.message||e));return}
