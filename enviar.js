@@ -326,6 +326,20 @@ async function enviarCorreos() {
       } catch (e) { console.error("Correo de prueba:", e.message || e); }
       await d.ref.delete(); continue;
     }
+    if (x.tipo === "camaras") { // 🎥 Hoja de cámaras: solo al correo militar que esa persona guardó en su perfil
+      let A = null;
+      try {
+        const m = x.uid ? await db.doc("correomil/" + x.uid).get() : null, para = m && m.exists ? String(m.data().email || "") : "";
+        if (!/^[a-z0-9._%+-]+@([a-z0-9-]+\.)*mde\.es$/i.test(para)) throw new Error("no tiene correo militar válido guardado");
+        A = await adjuntosDe(d, x);
+        await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: para, subject: String(x.asunto || "Horario de cámaras").slice(0, 200),
+          text: String(x.texto || "").slice(0, 3000), attachments: A.adj });
+        console.log("✔ Hoja de cámaras enviada a", para);
+      } catch (e) { console.error("Hoja de cámaras:", e.message || e); }
+      if (!A) A = await adjuntosDe(d, x).catch(() => null);
+      if (A) await A.borrar();
+      await d.ref.delete(); continue;
+    }
     const cref = db.doc("cambios/" + (x.cambio || d.id)), c = await cref.get();
     if (!c.exists || c.data().estado !== "aceptado") { console.log("Correo descartado (el cambio ya no está aprobado):", d.id); await d.ref.delete(); continue; }
     let A = null;
@@ -404,7 +418,21 @@ async function avisosFirma() {
   }
 }
 
-const VERSION_ROBOT = "10-dic-d";
+// ✍️ Avisa al administrador cuando un compañero guarda (o cambia) su firma dibujada. Un solo aviso por pasada.
+async function avisosFirmasNuevas() {
+  const q = await db.collection("firmas").get(), nuevas = q.docs.filter((d) => !d.data().avisado && d.data().png);
+  if (!nuevas.length) return;
+  const ap = await db.collection("aprobados").where("email", "==", ADMIN_EMAIL).get(), adminNombre = ap.empty ? "" : (ap.docs[0].data().nombre || "");
+  const nombres = [...new Set(nuevas.map((d) => d.data().nombre).filter((n) => n && n !== adminNombre))];
+  if (adminNombre && nombres.length) {
+    const t = nombres.length === 1 ? `✍️ ${nombres[0]} ha añadido su firma` : `✍️ ${nombres.length} compañeros han añadido su firma`;
+    await enviarA(adminNombre, t, nombres.length === 1 ? "Ya puede firmar los Anexos A y las hojas de los partes desde la app." : nombres.join(", ")).catch(() => 0);
+    console.log("✔ Aviso de firmas nuevas:", nombres.join(", "));
+  }
+  for (const d of nuevas) await d.ref.update({ avisado: true }).catch(() => 0);
+}
+
+const VERSION_ROBOT = "11-dic-a";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
@@ -423,6 +451,7 @@ async function main() {
   await caducarPendientes(ahora).catch((e) => console.error("Caducar:", e.message || e));
   await recordarCaducar(ahora).catch((e) => console.error("Recordatorio:", e.message || e));
   await avisosFirma().catch((e) => console.error("Firma digital:", e.message || e));
+  await avisosFirmasNuevas().catch((e) => console.error("Firmas nuevas:", e.message || e));
   await avisosCambios(ahora);
   await avisosFallos(ahora).catch((e) => console.error("Fallos:", e.message || e));
   await avisoPublicado(ahora).catch((e) => console.error("Publicado:", e.message || e));
