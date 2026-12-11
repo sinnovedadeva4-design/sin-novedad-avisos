@@ -159,6 +159,10 @@ service cloud.firestore {
       allow create: if isAdmin() || (aprobado() && request.resource.data.cambio == id && !("prueba" in request.resource.data)
         && request.resource.data.texto is string && request.resource.data.texto.size() < 3000)
         // 🎥 Hojas de partes que cada uno se manda a SU correo militar (el robot comprueba la dirección en correomil/{uid})
+        // 📋 Petición de envío del inventario (el robot lo genera; el destino lo fija el administrador)
+        || (aprobado() && request.resource.data.tipo == "inventario" && request.resource.data.uid == request.auth.uid
+          && id == "inv_" + request.resource.data.dia + "_" + request.auth.uid
+          && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
         || (aprobado() && request.resource.data.tipo == "camaras" && request.resource.data.uid == request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data)
           && request.resource.data.texto is string && request.resource.data.texto.size() < 3000);
@@ -170,10 +174,9 @@ service cloud.firestore {
       allow create, update: if isAdmin() || (aprobado() && request.auth.uid == id
         && request.resource.data.email is string && request.resource.data.email.matches('^[a-z0-9._%+-]+@([a-z0-9-]+[.])*mde[.]es$'));
     }
-    // 📋 Inventario del cuerpo de guardia: lo leen los de dentro, lo edita solo el administrador
+    // 🔒 Confidencial: SOLO el administrador lo lee y lo edita. Los demás piden el envío y lo genera el robot.
     match /inventario/{id} {
-      allow read: if dentro();
-      allow write: if isAdmin() && request.resource.data.texto is string && request.resource.data.texto.size() < 40000;
+      allow read, write: if isAdmin();
     }
     // 🎥 Horario de cámaras de cada día (turnos y responsables)
     match /camaras/{k} {
