@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11a",VERSION_TXT="10 dic";
+const VERSION="2026-12-11b",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2172,6 +2172,9 @@ function favores(){
     if(!(c.diaSolicitante&&c.diaOtro)){const m=movsDe(c).find(x=>!c.extra||x.dia!==c.extra.dia);if(m)add(m.entra,m.sale,c,m)}
     if(c.extra)add(c.extra.a,c.extra.de,c,{dia:c.extra.dia,t:c.extra.tipo})}
   return s}
+function favParejas(){const f=favores(),L=[];for(const a in f)for(const [b,n] of Object.entries(f[a]))if(n>0)L.push({acreedor:a,deudor:b,n});return L.sort((x,y)=>y.n-x.n||x.deudor.localeCompare(y.deudor))}
+function sheetFavTodos(){const L=favParejas();return `<h3 style="text-transform:none">🤝 Favores del equipo</h3><p class="small muted">Servicios hechos por otro sin devolución. Toca uno para ver de qué cambio sale y saldarlo si ya se devolvió o no era un favor.</p>`+
+  (L.map(x=>`<div class="pa" data-a="favor2" data-v="${esc(x.acreedor)}" data-p="${esc(x.deudor)}" style="cursor:pointer">${av(x.deudor,26)}<div class="grow"><b>${esc(x.deudor)}</b> le debe ${x.n} a <b>${esc(x.acreedor)}</b></div><span class="muted">›</span></div>`).join("")||`<p class="small muted">Nadie le debe nada a nadie 👌</p>`)+`<div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}
 function sheetFavor(p,base){return ()=>{const yo=base||S.yo,f=(favores()[yo]||{})[p]||0,L=(FAVSRC[[yo,p].sort().join("|")]||[]).sort((a,b)=>a.dia<b.dia?-1:1);
   const tu=yo===S.yo;let h=`<h3 style="text-transform:none">🤝 ${tu?(f>0?`${esc(p)} te debe ${f}`:f<0?`Le debes ${-f} a ${esc(p)}`:`Estáis en paz con ${esc(p)}`):(f>0?`${esc(p)} le debe ${f} a ${esc(yo)}`:f<0?`${esc(yo)} le debe ${-f} a ${esc(p)}`:`${esc(yo)} y ${esc(p)} están en paz`)}</h3><p class="small muted">Sale de estos cambios aceptados en los que alguien hizo un servicio del otro <b>sin devolución</b>. Los que se compensan entre sí ya están descontados.</p>`;
   h+=L.map(x=>{const yoHice=x.hizo===yo,puedo=S.isOwner||yoHice,serv=esc((TIPO[x.t]||"servicio").toLowerCase());
@@ -2300,11 +2303,12 @@ function vHist(){
    if(pOf)h+=vOficial();/* con cambios por pasar al oficial, se queda a la vista */
    const H0=h;h="";
   if(verOficial())h+=`<div class="card"><div class="row"><div class="grow"><b>📄 Cuadrante en PDF o Excel</b><div class="small muted">${MESES[mo]} tal cual queda con todos los cambios, con el aspecto del oficial. En el móvil se abre el menú para guardarlo en Archivos o enviarlo</div></div><button class="btn pri sm" data-a="pdfmes">PDF</button><button class="btn sm" data-a="xlsxmes" style="margin-left:6px">📊 Excel</button></div></div>`;
+  if(S.isOwner){const n=favParejas().length;h+=`<button class="opt" data-a="favtodos"><span style="font-size:22px">🤝</span><div class="grow"><b>Favores del equipo</b><div class="sub">${n?`${n} deuda${n>1?"s":""} pendiente${n>1?"s":""} · ver de qué cambio sale y saldar`:"Nadie le debe nada a nadie"}</div></div>›</button>`}
   if(S.isOwner)h+=`<button class="opt" data-a="gen"><span style="font-size:22px">🗓️</span><div class="grow"><b>Generador de cuadrante</b><div class="sub">Propuesta equilibrada para el mando, en PDF</div></div>›</button>`;
   if(verOficial())h+=`<button class="opt" data-a="estad"><span style="font-size:22px">📈</span><div class="grow"><b>Estadísticas de cambios</b><div class="sub">Quién pide y quién cubre más, días que más se cambian…</div></div>›</button>`;
   if(verOficial())h+=`<div class="card"><div class="row"><div class="grow"><b>Lista para el mando</b><div class="small muted">${(()=>{const n=lineasOficial(true).filter(x=>x.dia.startsWith(key(S.mes).slice(0,7))).length;return n?`${n} cambio${n===1?"":"s"} en ${MESES[mo]}, todo en un mensaje`:`Sin cambios en ${MESES[mo]}`})()}</div></div><button class="btn pri sm" data-a="export">Generar</button></div><div id="expbox"></div></div>`;
    if(!pOf&&verOficial())h+=vOficial();
-   h=h?H0+grupo("herr","🧰","Herramientas del mando","PDF/Excel del cuadrante, lista para el mando, generador y estadísticas",h):H0;}
+   h=h?H0+grupo("herr","🧰","Herramientas del mando","PDF/Excel del cuadrante, lista para el mando, favores, generador y estadísticas",h):H0;}
   if(pend.length)h+=`<div class="sec">Pendientes (${pend.length})</div>`+pend.map(c=>cambioCard(c,c.otro===S.yo?"recibido":c.solicita===S.yo?"enviado":"")).join("");
   h+=`<div class="sec">Cambios aprobados · ${MESES[mo]} (${vis.length})</div>`+(vis.length?`<div class="hist">${vis.map(c=>cambioCard(c)).join("")}</div>`:`<div class="emptyst small">Sin cambios cerrados en ${MESES[mo]}.</div>`);
   const cnt={},cub={};
@@ -3314,6 +3318,7 @@ document.addEventListener("click",async e=>{
     case "hoyserv":openSheet(sheetHoyServ(v||hoy()));break;
     case "hoyimg":compartirHoyImg(v);break;
     case "favor":openSheet(sheetFavor(v));break;
+    case "favtodos":openSheet(sheetFavTodos);break;
     case "favor2":openSheet(sheetFavor(v,p));break;
     case "saldar":{const c=S.cambios.find(x=>x.id===v);if(!c)break;if(await w(()=>S.db.doc("cambios/"+v).update({saldado:true,saldadoPor:S.yo||"admin",saldadoFecha:new Date().toISOString()}),"Marcado como saldado ✔")){c.saldado=true;if(S.isOwner)logAdmin(`Favor saldado (cambio ${v})`);refreshSheet()}break}
     case "parte":S.parte=v||null;S.camDia=null;render();scrollTo(0,0);break;
