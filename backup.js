@@ -6,7 +6,7 @@ const sa = JSON.parse(process.env.FIREBASE_SA || "{}");
 if (!sa.project_id) { console.error("Falta el secreto FIREBASE_SA"); process.exit(1); }
 admin.initializeApp({ credential: admin.credential.cert(sa) });
 const db = admin.firestore();
-const COLECCIONES = ["app", "guardias", "original", "cambios", "oficial", "libres", "aprobados", "solicitudes", "tel", "log", "comunicados", "firmas", "enviados"];
+const COLECCIONES = ["app", "guardias", "original", "cambios", "oficial", "libres", "aprobados", "solicitudes", "tel", "log", "comunicados", "firmas", "enviados", "camaras", "correomil", "inventario"];
 
 async function main() {
   const out = { formato: "sin-novedad-copia-v1", fecha: new Date().toISOString(), colecciones: {} };
