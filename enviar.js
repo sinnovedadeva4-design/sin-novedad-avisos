@@ -503,7 +503,16 @@ async function avisosFirmasNuevas() {
   for (const d of nuevas) await d.ref.update({ avisado: true }).catch(() => 0);
 }
 
-const VERSION_ROBOT = "14-dic-c";
+// 🙌 «Gracias» entre compañeros: el que fue cubierto da las gracias y al otro le llega un aviso
+async function avisosGracias() {
+  const q = await db.collection("gracias").where("avisado", "==", false).limit(50).get();
+  for (const d of q.docs) { const g = d.data() || {};
+    if (g.para && g.de) await enviarA(g.para, `🙌 ${g.de} te da las gracias`, g.texto ? String(g.texto).slice(0, 140) : "Por cubrirle el servicio. ¡Eso es equipo!").catch(() => 0);
+    await d.ref.update({ avisado: true }).catch(() => 0); }
+  if (q.size) console.log("✔ Gracias avisadas:", q.size);
+}
+
+const VERSION_ROBOT = "14-dic-d";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
@@ -523,6 +532,7 @@ async function main() {
   await recordarCaducar(ahora).catch((e) => console.error("Recordatorio:", e.message || e));
   await avisosFirma().catch((e) => console.error("Firma digital:", e.message || e));
   await avisosFirmasNuevas().catch((e) => console.error("Firmas nuevas:", e.message || e));
+  await avisosGracias().catch((e) => console.error("Gracias:", e.message || e));
   await avisosCambios(ahora);
   await avisosFallos(ahora).catch((e) => console.error("Fallos:", e.message || e));
   await avisoPublicado(ahora).catch((e) => console.error("Publicado:", e.message || e));
