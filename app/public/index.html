@@ -676,7 +676,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-14d",VERSION_TXT="10 dic";
+const VERSION="2026-12-14e",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2280,9 +2280,9 @@ function pvSub(k){if(PVsub[k])return;PVsub[k]=S.db.doc("partesveh/"+k).onSnapsho
 const hhmm=()=>new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
 const vehPersonas=()=>{const m={};VEH.list.filter(x=>!x.of).forEach(x=>{m[x.nombre]=x});return Object.values(m).sort((a,b)=>a.corto.localeCompare(b.corto))};
 async function pvGuardar(k,filas,txt){if(await w(()=>S.db.doc("partesveh/"+k).set({filas,por:S.yo||"",fecha:new Date().toISOString()}),txt||"Guardado ✔")){PV[k]=filas;render()}}
-function vVehiculos(){vehCargar();const k=S.vehDia||hoy();pvSub(k);const F=PV[k],q=S.vehQ||"",ed=!S.obs;
+function vVehiculos(){vehCargar();const k=S.vehDia||camDiaActual();pvSub(k);const F=PV[k],q=S.vehQ||"",ed=!S.obs;
   let h=`<div class="mnav"><h2>🚗 Vehículos</h2><button class="btn sm" data-a="parte" data-v="">‹ Partes</button></div>`;
-  h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="vehdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">Parte personal unidad entrada${k===hoy()?" · hoy":""}</div></div><button class="ib" data-a="vehdia" data-v="${addDays(k,1)}">›</button></div>`;
+  h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="vehdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${k===camDiaActual()?"Guardia de hoy":"Guardia"} · parte del ${parse(addDays(k,1)).getDate()} de ${MESES[parse(addDays(k,1)).getMonth()].toLowerCase()} · firma ${esc(jefe(k)||"—")}</div></div><button class="ib" data-a="vehdia" data-v="${addDays(k,1)}">›</button></div>`;
   if(ed){h+=`<input id="vbus" class="vbus" placeholder="Matrícula…" autocomplete="off" autocapitalize="characters" value="${esc(q)}"><div id="vsugs">${vehSugs(q,k)}</div>`}
   if(!F)return h+SKEL("x");
   h+=`<div class="sec" style="display:flex;justify-content:space-between"><span>Entradas · ${F.length}</span><span>${F.filter(f=>!f.hout).length?"":""}</span></div><div class="card" style="padding:2px 10px">${F.length?F.map((f,i)=>`<div class="vrow ${f.of?"of":""}" ${ed?`data-a="vehedit" data-v="${i}"`:""}><div class="h">${esc(f.hin||"****")}<small>entrada</small></div><div><b>${esc(f.mat)}</b> <span class="small muted">${esc(f.veh||"")}</span><div class="small">${esc([f.emp,f.nom].filter(Boolean).join(" "))}${f.ocu&&f.ocu!=="*****"?` · <span class="muted">${esc(f.ocu)}</span>`:""}</div></div>${f.hout?`<div class="h">${esc(f.hout)}<small>salida</small></div>`:ed?`<button class="btn sm" data-a="vehsal" data-v="${i}">Salida</button>`:"<span></span>"}</div>`).join(""):`<div class="small muted" style="padding:12px 4px">Aún no hay entradas este día.</div>`}</div>`;
@@ -2294,7 +2294,7 @@ function vehSugs(q,k){const n=vNorm(q);if(n.length<2)return VEH.texto===null?"":
   const M=VEH.list.filter(x=>x.k.includes(n)).slice(0,8);
   return M.map(x=>`<button class="vsug" data-a="vehadd" data-v="${esc(x.mat)}"><span class="m">${esc(x.mat)}</span><div class="grow"><b>${esc(x.veh)}</b><div class="small muted">${x.of?"🟨 Vehículo oficial":esc(empAbr(x.emp)+" "+x.corto)}</div></div><span style="color:var(--khaki)">＋</span></button>`).join("")+
     `<button class="vsug" data-a="vehnuevo" style="border-style:dashed"><span class="m">${esc(q.toUpperCase())}</span><div class="grow small muted">${M.length?"Otra matrícula / no está en la lista":"No está en la lista · añadir a mano"}</div><span>＋</span></button>`}
-document.addEventListener("input",e=>{if(e.target&&e.target.id==="vbus"){S.vehQ=e.target.value;const b=$("vsugs");if(b)b.innerHTML=vehSugs(S.vehQ,S.vehDia||hoy())}});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="vbus"){S.vehQ=e.target.value;const b=$("vsugs");if(b)b.innerHTML=vehSugs(S.vehQ,S.vehDia||camDiaActual())}});
 function sheetVehFila(k,i,pre){return ()=>{const F=PV[k]||[],f=i>=0?F[i]:pre||{};const per=vehPersonas();
   return `<h3 style="text-transform:none">${i>=0?"✏️ Editar entrada":"➕ Nueva entrada"}</h3>
   <div class="field"><input id="vfmat" placeholder="Matrícula" value="${esc(f.mat||"")}" style="text-transform:uppercase"><input id="vfveh" placeholder="Vehículo" value="${esc(f.veh||"")}"></div>
@@ -2308,7 +2308,7 @@ function sheetVehLista(){return `<h3 style="text-transform:none">✏️ Vehícul
 async function vehPDF(k){
   const L=await cargarPDFLib(),{PDFDocument,StandardFonts,rgb}=L,doc=await PDFDocument.create(),B=await doc.embedFont(StandardFonts.HelveticaBold),R=await doc.embedFont(StandardFonts.Helvetica),K=rgb(0,0,0),RED=rgb(.45,.07,.1),YEL=rgb(1,.92,.1);
   const F=PV[k]||[],cols=[["VEHÍCULO",.16],["MATRÍCULA",.11],["EMPLEO",.08],["NOMBRE Y\nAPELLIDOS",.12],["OCUPANTES",.33],["HORA\nENTRADA",.1],["HORA\nSALIDA",.1]];
-  const x0=40,W=762,hh=26,rh=14.5,N=33,pages=Math.max(1,Math.ceil(F.length/N));
+  const x0=40,W=762,hh=26,rh=14.5,N=28,pages=Math.max(1,Math.ceil(F.length/N));
   const fit=(t,f,sz,w)=>{while(f.widthOfTextAtSize(t,sz)>w&&sz>5)sz-=.25;return sz};
   for(let p=0;p<pages;p++){const pg=doc.addPage([841.89,595.28]),top=560;let x=x0;
     const cen=(t,f,sz,cx,y,w,c)=>{t=String(t||"");sz=fit(t,f,sz,w);pg.drawText(t,{x:cx-f.widthOfTextAtSize(t,sz)/2,y,size:sz,font:f,color:c||K})};
@@ -2317,9 +2317,13 @@ async function vehPDF(k){
       if(f&&f.of)pg.drawRectangle({x:x0,y,width:W,height:rh,color:YEL});
       const vals=f?[f.veh,f.mat,f.emp,f.nom,f.ocu||"*****",f.hin||"****",f.hout||""]:["","","","","","",""];
       cols.forEach(([,wf],j)=>{const w=W*wf;pg.drawRectangle({x,y,width:w,height:rh,borderColor:K,borderWidth:.5});if(vals[j])cen(String(vals[j]).toUpperCase(),R,8.5,x+w/2,y+4,w-4);x+=w})}
-    const d=parse(k);cen(`PARTE PERSONAL UNIDAD ENTRADA      ${String(d.getDate()).padStart(2,"0")} / ${String(d.getMonth()+1).padStart(2,"0")} / ${d.getFullYear()}${pages>1?`      (${p+1}/${pages})`:""}`,R,11,421,top-hh-N*rh-24,700)}
+    const d=parse(addDays(k,1)),bot=top-hh-N*rh;/* fecha del día siguiente a la guardia */
+    cen(`PARTE PERSONAL UNIDAD ENTRADA      ${String(d.getDate()).padStart(2,"0")} / ${String(d.getMonth()+1).padStart(2,"0")} / ${d.getFullYear()}${pages>1?`      (${p+1}/${pages})`:""}`,R,11,250,bot-24,400);
+    const jf=jefe(k);cen("El MTM más antiguo de la Guardia de Seguridad",R,9,640,bot-18,300);
+    if(jf){const Fi=await camFirmas();if(Fi[jf])try{const im=await doc.embedPng(Fi[jf].split(",")[1]),sc=Math.min(34/im.height,130/im.width);pg.drawImage(im,{x:640-im.width*sc/2,y:bot-58,width:im.width*sc,height:im.height*sc})}catch(e){}
+      cen([emp(jf),jf].filter(Boolean).join(" "),R,9,640,bot-70,300)}}
   return new Blob([await doc.save()],{type:"application/pdf"})}
-const vehNombre=k=>`Parte_entrada_vehiculos_${k}.pdf`;
+const vehNombre=k=>`Parte_entrada_vehiculos_${addDays(k,1)}.pdf`;
 async function vehCompartir(k){toast("Preparando el parte…");let b;try{b=await vehPDF(k)}catch(e){toast("No se pudo crear: "+(e.message||e));return}
   const file=new File([b],vehNombre(k),{type:"application/pdf"});
   if(esMovil()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Parte de entrada"});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -3589,12 +3593,12 @@ document.addEventListener("click",async e=>{
       T[i]={...o,d,h:hh};closeSheet();camGuardar(k,T,`Turno: ${d}–${hh}`);break}
     case "invdia":S.invDia=v;render();break;
     case "vehdia":S.vehDia=v;S.vehQ="";render();break;
-    case "vehadd":{const k=S.vehDia||hoy(),x=VEH.list.find(y=>y.mat===v);if(!x)break;S.vehQ="";
+    case "vehadd":{const k=S.vehDia||camDiaActual(),x=VEH.list.find(y=>y.mat===v);if(!x)break;S.vehQ="";
       if(x.of){openSheet(sheetVehFila(k,-1,{mat:x.mat,veh:x.veh,of:true}));break}
       const F=(PV[k]||[]).slice();F.push({veh:x.veh,mat:x.mat,emp:empAbr(x.emp),nom:x.corto,ocu:"*****",hin:hhmm(),hout:"",of:false});pvGuardar(k,F,`✔ ${x.mat} · ${empAbr(x.emp)} ${x.corto} · ${hhmm()}`);break}
-    case "vehnuevo":{const k=S.vehDia||hoy();openSheet(sheetVehFila(k,-1,{mat:(S.vehQ||"").toUpperCase()}));S.vehQ="";break}
-    case "vehedit":openSheet(sheetVehFila(S.vehDia||hoy(),Number(v)));break;
-    case "vehsal":{const k=S.vehDia||hoy(),F=(PV[k]||[]).slice();if(!F[+v])break;F[+v]={...F[+v],hout:hhmm()};pvGuardar(k,F,`Salida ${F[+v].mat} · ${hhmm()}`);break}
+    case "vehnuevo":{const k=S.vehDia||camDiaActual();openSheet(sheetVehFila(k,-1,{mat:(S.vehQ||"").toUpperCase()}));S.vehQ="";break}
+    case "vehedit":openSheet(sheetVehFila(S.vehDia||camDiaActual(),Number(v)));break;
+    case "vehsal":{const k=S.vehDia||camDiaActual(),F=(PV[k]||[]).slice();if(!F[+v])break;F[+v]={...F[+v],hout:hhmm()};pvGuardar(k,F,`Salida ${F[+v].mat} · ${hhmm()}`);break}
     case "vehfsave":{const k=p,i=Number(v),F=(PV[k]||[]).slice(),g=id=>String(($(id)||{}).value||"").trim();
       const f={mat:g("vfmat").toUpperCase(),veh:g("vfveh").toUpperCase(),emp:g("vfemp").toUpperCase(),nom:g("vfnom").toUpperCase(),ocu:g("vfocu").toUpperCase()||"*****",hin:g("vfin")||"****",hout:g("vfout"),of:!!($("vfof")||{}).checked};
       if(!f.mat){toast("Pon la matrícula");break}
