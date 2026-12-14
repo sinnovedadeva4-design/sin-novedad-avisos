@@ -163,6 +163,9 @@ service cloud.firestore {
         || (aprobado() && request.resource.data.tipo == "inventario" && request.resource.data.uid == request.auth.uid
           && id == "inv_" + request.resource.data.dia + "_" + request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
+        || (aprobado() && request.resource.data.tipo == "camparte" && request.resource.data.uid == request.auth.uid
+          && id == "camp_" + request.resource.data.dia + "_" + request.auth.uid
+          && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
         || (aprobado() && request.resource.data.tipo == "vehiculos" && request.resource.data.uid == request.auth.uid
           && id == "veh_" + request.resource.data.dia + "_" + request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
