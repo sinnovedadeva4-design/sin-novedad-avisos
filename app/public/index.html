@@ -686,7 +686,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-14h",VERSION_TXT="10 dic";
+const VERSION="2026-12-14i",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2116,6 +2116,7 @@ function vCamaras(){
     if(c)h+=`<button class="btn sm" data-a="camreset" data-v="${k}" style="margin:4px 0 0">↺ Volver al reparto por antigüedad</button>`}
   h+=`<div class="sec">🖨️ Hoja para entregar</div><div class="card"><div class="small muted" style="margin-bottom:10px">Sale como la de siempre, con el horario, los nombres y la firma de cada uno (la que tiene guardada en su perfil).</div>
     <button class="btn pri" data-a="campdf" data-v="${k}" style="width:100%;justify-content:center">📄 Ver / compartir / imprimir la hoja (PDF)</button>
+    ${S.obs?"":`<button class="btn" data-a="camenviar" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px" ${S.invEnvio?"":"disabled"}>📧 Enviar al correo de la guardia</button>${S.invEnvio?"":`<div class="small muted" style="text-align:center;margin-top:4px">Se activará cuando el administrador configure el correo de los partes.</div>`}`}
     <button class="btn sm" data-a="camayuda" style="width:100%;justify-content:center;margin-top:8px">❓ ¿Cómo la paso al ordenador de la guardia?</button></div>`;
   return h}
 async function camFirmas(){if(_camF&&Date.now()-_camFT<6e4)return _camF;const f={};try{const q=await S.db.collection("firmas").get();q.docs.forEach(d=>{const v=d.data()||{};if(v.nombre&&/^data:image\/png;base64,/.test(v.png||""))f[v.nombre]=v.png})}catch(e){}_camF=f;_camFT=Date.now();return f}
@@ -2139,7 +2140,7 @@ async function camPDF(k){
   if(jf)cen([emp(jf),jf].filter(Boolean).join(" "),R,10,297.6,bot-106);
   const d=parse(addDays(k,1));/* se firma a la mañana siguiente, al salir de guardia */cen(`Roses, a ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`,R,11,297.6,bot-150);
   return new Blob([await doc.save()],{type:"application/pdf"})}
-const camNombre=k=>`Horario_camaras_${k}.pdf`;
+const camNombre=k=>`Horario_camaras_${addDays(k,1)}.pdf`;
 async function camCompartir(k){toast("Preparando la hoja…");let b;try{b=await camPDF(k)}catch(e){toast("No se pudo crear la hoja: "+(e.message||e));return}
   const file=new File([b],camNombre(k),{type:"application/pdf"});
   if(esMovil()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"Horario de cámaras"});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -2194,7 +2195,7 @@ function vInventario(){invCargar();const k=S.invDia||camDiaActual(),n=faltan(k),
   if(!F.length){h+=`<div class="card small muted">Todavía no hay inventario cargado.${S.isOwner?" Pulsa «✏️ Editar inventario» y pega la lista.":" El administrador tiene que cargarlo."}</div>`}
   else{h+=`<button class="btn pri" data-a="invpedir" data-v="${k}" style="width:100%;justify-content:center" ${S.invEnvio?"":"disabled"}>📧 Enviar el inventario de esta guardia</button><button class="btn sm" data-a="invpdf" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px">👁️ Vista previa (solo tú)</button>`;
     h+=`<details class="card" style="padding:10px 14px;margin-top:12px"><summary style="cursor:pointer;font-weight:700">👁️ Ver la lista (${F.filter(f=>f.k!=="sec").length} líneas)</summary><div class="small" style="margin-top:8px">${F.map(f=>f.k==="sec"?`<div class="sec" style="margin:10px 0 4px">${esc(f.a)}</div>`:`<div class="row" style="gap:8px;padding:3px 0;border-bottom:1px solid var(--line)"><span class="grow" style="${f.k==="neg"?"font-weight:800":""}">${esc(f.a)}</span><b style="min-width:42px;text-align:right">${esc(f.b)}</b>${f.c?`<span class="muted" style="max-width:40%;text-align:right">${esc(f.c)}</span>`:""}</div>`).join("")}</div></details>`}
-  h+=`<div class="card" style="margin-top:12px"><b>📧 Correo de destino</b><div class="small muted">A dónde se envía cuando alguien lo pide (tiene que acabar en <b>mde.es</b>). Nadie más lo ve.</div><div class="field" style="margin-top:8px"><input id="invpara" type="email" inputmode="email" placeholder="buzon@ea.mde.es" value="${esc(INV.para||"")}"><button class="btn pri sm" data-a="invparasave">Guardar</button></div>${INV.para?"":`<div class="small" style="margin-top:6px;color:var(--pend)">Sin configurar: de momento nadie puede enviarlo.</div>`}</div>`;
+  h+=`<div class="small muted" style="text-align:center;margin-top:10px">📧 ${INV.para?`Se envía a ${esc(INV.para)}`:"Sin correo de destino"} · se cambia en Ajustes → Correo y Anexo A</div>`;
   if(S.isOwner)h+=`<button class="btn" data-a="invedit" style="width:100%;justify-content:center;margin-top:10px">✏️ Editar inventario</button>${INV.fecha?`<div class="small muted" style="text-align:center;margin-top:6px">Última edición: ${esc(INV.por||"")} · ${new Date(INV.fecha).toLocaleDateString("es-ES")}</div>`:""}`;
   return h}
 function sheetInvEdit(){return `<h3 style="text-transform:none">✏️ Inventario cuerpo de guardia</h3><p class="small muted">Una línea por fila, con <b>|</b> entre columnas:<br><code>## ARMAMENTO | CANTIDAD | OBSERVACIONES</code> → cabecera de sección<br><code>! PISTOLA HK USP | 5 |</code> → fila en negrita<br><code>TONFAS | 3 |</code> → fila normal<br>Solo lo ven los de la app; no se guarda en el código público.</p><textarea id="invtxt" style="width:100%;min-height:340px;font:12px/1.45 ui-monospace,monospace;background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px">${esc(INV.texto||"")}</textarea><div class="btns"><button class="btn pri" data-a="invsave">Guardar</button><button class="btn" data-a="close">Cancelar</button></div>`}
@@ -3108,7 +3109,8 @@ function vEquipo(){
     {const H0=h;h="";
     if(emailListo())h+=`<div class="card"><div class="row"><span style="font-size:26px">📄</span><div class="grow"><b>Correo con Anexo A: ${S.anexo?"activado":"no"}</b><div class="small muted">${S.anexo?"El correo a seguridad lo manda el robot desde Gmail con la solicitud rellenada (.docx) adjunta. Sale en la próxima pasada del robot (hasta ~1 h).":"Gratis: el robot de GitHub manda el correo desde Gmail con el Anexo A adjunto. Antes pon los secretos GMAIL_USER y GMAIL_PASS en GitHub."}</div></div><button class="btn ${S.anexo?"":"pri"}" data-a="anexoadj">${S.anexo?"Quitar":"Activar"}</button></div><button class="btn sm" style="margin-top:8px" data-a="anexoprueba">🧪 Probar el Anexo A con un compañero ficticio</button>${colaCorreosHtml()}</div>`;
     if(emailListo()&&S.anexo)h+=`<div class="card"><div class="row"><span style="font-size:26px">🔏</span><div class="grow"><b>Firma digital (PDF): ${S.firmaDig?"activada":"no"}</b><div class="small muted">${S.firmaDig?"Al aprobarse un cambio, el Anexo A sale en PDF y cada uno lo firma con AutoFirma (su certificado o la TIM). Después lo firma el comandante (lo subes tú) y entonces se envía a seguridad.":"Ahora se usa la firma dibujada. Actívalo si os piden el Anexo con firma electrónica (certificado o TIM + AutoFirma)."}</div></div><button class="btn ${S.firmaDig?"":"pri"}" data-a="firmadig">${S.firmaDig?"Quitar":"Activar"}</button></div></div>`;
-    h=H0+grupo("corr","✉️","Correo y Anexo A","Envío a seguridad y prueba del Anexo",h);}
+    {if(!INV.cargado)invCargar();h+=`<div class="card"><div class="row"><span style="font-size:26px">📋</span><div class="grow"><b>Correo de los partes</b><div class="small muted">A dónde se envían el horario de cámaras, el inventario y el parte de vehículos cuando alguien pulsa «Enviar». Tiene que acabar en <b>mde.es</b>. Solo lo ves tú.</div></div></div><div class="field" style="margin-top:8px"><input id="invpara" type="email" inputmode="email" placeholder="buzon@ea.mde.es" value="${esc(INV.para||"")}"><button class="btn pri sm" data-a="invparasave">Guardar</button></div>${INV.para?`<div class="small" style="margin-top:6px;color:var(--mine)">✔ Activo: los partes se envían a ${esc(INV.para)}</div>`:`<div class="small" style="margin-top:6px;color:var(--pend)">Sin configurar: de momento no se envía ningún parte.</div>`}</div>`}
+    h=H0+grupo("corr","✉️","Correo y Anexo A","Envío a seguridad, correo de los partes y prueba del Anexo",h);}
     {const H0=h;h=panelAdmin()+vEstado();h=H0+grupo("est","🩺","Panel y estado del sistema","Quién usa la app, robot, copias y versiones",h);}
     {const H0=h;h="";
     h+=`<div class="card"><div class="row"><span style="font-size:26px">💾</span><div class="grow"><b>Copia de seguridad</b><div class="small muted">Descarga ahora mismo todo (cuadrantes, cambios, compañeros, móviles…) en un archivo. Además el robot de GitHub hace una cada lunes.</div></div><button class="btn sm" data-a="copia">Descargar</button></div></div>`;
@@ -3657,6 +3659,8 @@ document.addEventListener("click",async e=>{
     case "camreset":if(await w(()=>S.db.doc("camaras/"+v).delete(),"Reparto por antigüedad")){CAM[v]=null;render()}break;
     case "campdf":camCompartir(v);break;
     case "cammail":camCorreo(v);break;
+    case "camenviar":{if(!S.invEnvio||S.obs)break;toast("Preparando la hoja…");try{const b=await camPDF(v),id=`camp_${v}_${S.uid}`;await S.db.doc(`correos/${id}/adj/0`).set({nombre:camNombre(v),data:(await blobDataURL(b)).split(",")[1]});
+      await S.db.doc("correos/"+id).set({tipo:"camparte",uid:S.uid,dia:v,nombre:S.yo||"",creado:new Date().toISOString()});toast("📧 Hoja de cámaras en camino · llega en unos minutos")}catch(e){toast("No se pudo enviar: "+(e.message||e))}break}
     case "camayuda":openSheet(sheetCamAyuda);break;
     case "camhoy":S.tab="par";S.parte="cam";S.camDia=v||null;closeSheet();render();scrollTo(0,0);break;
     case "savemil":{const ok=await guardarCorreoMil(($("cmil")||{}).value);if(ok){closeSheet();if(v)camCorreo(v);else render()}break}
