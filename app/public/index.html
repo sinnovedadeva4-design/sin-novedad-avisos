@@ -647,7 +647,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-11m",VERSION_TXT="10 dic";
+const VERSION="2026-12-14a",VERSION_TXT="10 dic";
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2249,6 +2249,14 @@ function favCorreo(c){/* 🛡️ Solo admin: datos del cambio y el correo que se
   if(c.correo){const m=correoOficina(c);h+=`<div class="card" style="margin:8px 0 0;padding:9px 11px;background:var(--s2)"><div class="small muted">✉️ Enviado a seguridad · ${fx(typeof c.correo==="string"?c.correo:(e&&e.fecha))}</div><div style="font-weight:800;margin:3px 0">${esc((e&&e.asunto)||m.asunto)}</div><div class="small">${esc(m.texto.replace(/^(Buenos días|Buenas tardes|Buenas noches)/,()=>{const hr=new Date(typeof c.correo==="string"?c.correo:Date.now()).getHours();return hr>=6&&hr<14?"Buenos días":hr>=14&&hr<21?"Buenas tardes":"Buenas noches"}))}</div>${e&&(e.adjuntos||[]).length?`<div class="tl-chips" style="margin-top:6px">${e.adjuntos.map(n=>`<span class="tl-chip">📄 ${esc(n)}</span>`).join("")}${e.justificante?'<span class="tl-chip p">📎 Justificante</span>':""}</div>`:e===null?'<div class="small muted">Cargando adjuntos…</div>':""}</div>`}
   else h+=`<br><span class="muted">✉️ De este cambio no se mandó correo a seguridad${c.sinCorreo?" (por orden del mando)":""}.</span>`;
   return h+`</div></details>`}
+async function sheetFirmasEquipo(){/* ✍️ Solo admin: quién tiene firma guardada */
+  let F={};try{F=await camFirmas()}catch(e){}
+  const L=S.miembros.slice(),si=L.filter(p=>F[p]),no=L.filter(p=>!F[p]);
+  const fila=p=>`<div class="pa">${av(p,26)}<div class="grow"><b>${esc(p)}</b><div class="small muted">${esc(emp(p)||"")}</div></div>${F[p]?`<img src="${F[p]}" alt="" style="height:30px;max-width:90px;object-fit:contain;background:#fff;border-radius:6px;padding:2px">`:`<span class="tag p">sin firma</span>`}</div>`;
+  return `<h3 style="text-transform:none">✍️ Firmas del equipo</h3><div class="tl-chips" style="margin-bottom:8px"><span class="tl-chip b">✅ ${si.length} con firma</span><span class="tl-chip p">⏳ ${no.length} sin firma</span></div>`+
+    (no.length?`<div class="sec">Les falta</div><div class="card" style="padding:4px 12px">${no.map(fila).join("")}</div>`:"")+
+    (si.length?`<div class="sec">Ya la tienen</div><div class="card" style="padding:4px 12px">${si.map(fila).join("")}</div>`:"")+
+    `<p class="small muted" style="margin-top:8px">Cuando alguien la guarda te llega un aviso. A los que les falta se les pide al solicitar o aceptar su primer cambio.</p><div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}
 function favParejas(){const f=favores(),L=[];for(const a in f)for(const [b,n] of Object.entries(f[a]))if(n>0)L.push({acreedor:a,deudor:b,n});return L.sort((x,y)=>y.n-x.n||x.deudor.localeCompare(y.deudor))}
 const favOrigen=c=>c.porAdmin?"adm":c.correo?"mail":"sin";
 const FAVTAG={adm:'<span class="tl-chip p">🛠️ Por ti</span>',mail:'<span class="tl-chip b">✉️ Con correo</span>',sin:'<span class="tl-chip">Sin correo</span>'};
@@ -2389,6 +2397,7 @@ function vHist(){
    if(pOf)h+=vOficial();/* con cambios por pasar al oficial, se queda a la vista */
    const H0=h;h="";
   if(verOficial())h+=`<div class="card"><div class="row"><div class="grow"><b>📄 Cuadrante en PDF o Excel</b><div class="small muted">${MESES[mo]} tal cual queda con todos los cambios, con el aspecto del oficial. En el móvil se abre el menú para guardarlo en Archivos o enviarlo</div></div><button class="btn pri sm" data-a="pdfmes">PDF</button><button class="btn sm" data-a="xlsxmes" style="margin-left:6px">📊 Excel</button></div></div>`;
+  if(S.isOwner)h+=`<button class="opt" data-a="firmasequipo"><span style="font-size:22px">✍️</span><div class="grow"><b>Firmas del equipo</b><div class="sub">Quién ha guardado su firma y quién no</div></div>›</button>`;
   if(S.isOwner){const n=favParejas().length;h+=`<button class="opt" data-a="favtodos"><span style="font-size:22px">🤝</span><div class="grow"><b>Favores del equipo</b><div class="sub">${n?`${n} deuda${n>1?"s":""} pendiente${n>1?"s":""} · ver de qué cambio sale y saldar`:"Nadie le debe nada a nadie"}</div></div>›</button>`}
   if(S.isOwner)h+=`<button class="opt" data-a="gen"><span style="font-size:22px">🗓️</span><div class="grow"><b>Generador de cuadrante</b><div class="sub">Propuesta equilibrada para el mando, en PDF</div></div>›</button>`;
   if(verOficial())h+=`<button class="opt" data-a="estad"><span style="font-size:22px">📈</span><div class="grow"><b>Estadísticas de cambios</b><div class="sub">Quién pide y quién cubre más, días que más se cambian…</div></div>›</button>`;
@@ -3406,6 +3415,7 @@ document.addEventListener("click",async e=>{
     case "hoyimg":compartirHoyImg(v);break;
     case "favor":openSheet(sheetFavor(v));break;
     case "favtodos":S.favF="";openSheet(sheetFavTodos);break;
+    case "firmasequipo":{if(!S.isOwner)break;_camF=null;const h=await sheetFirmasEquipo();openSheet(()=>h);break}
     case "favf":S.favF=v;refreshSheet();break;
     case "favsaldaradm":{if(!S.isOwner)break;favores();const ids=[...new Set(Object.values(FAVSRC).flat().filter(y=>y.c.porAdmin).map(y=>y.c.id))];if(!ids.length)break;
       if(!S._confSaldar){S._confSaldar=1;toast(`Pulsa otra vez para saldar ${ids.length} cambio${ids.length>1?"s":""}`);setTimeout(()=>S._confSaldar=0,4000);break}S._confSaldar=0;
