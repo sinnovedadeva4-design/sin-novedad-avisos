@@ -382,15 +382,16 @@ async function enviarCorreos() {
       } catch (e) { console.error("Inventario:", e.message || e); }
       await d.ref.delete(); continue;
     }
-    if (x.tipo === "vehiculos") { // 🚗 parte de entrada (PDF hecho en la app) al correo oficial que fija el administrador
+    if (x.tipo === "vehiculos" || x.tipo === "camparte") { // 🚗/🎥 parte (PDF hecho en la app) al correo oficial que fija el administrador
       let A = null;
       try {
         const cfg = (await db.doc("inventario/config").get()).data() || {}, para = String(cfg.para || "").trim();
         if (!/^[a-z0-9._%+-]+@([a-z0-9-]+\.)*mde\.es$/i.test(para)) throw new Error("no hay correo de destino (…mde.es) configurado");
         A = await adjuntosDe(d, x); const dia = String(x.dia || ""), [yy, mm, dd] = sumaDia(dia, 1).split("-"); // fecha: día siguiente a la guardia
-        await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: para, subject: `Parte personal unidad entrada · ${dd}/${mm}/${yy}`,
-          text: `A la orden.\n\nSe adjunta el parte de entrada de vehículos del ${dd}/${mm}/${yy}.`, attachments: A.adj });
-        console.log("✔ Parte de vehículos enviado a", para, "(" + dia + ")");
+        const cam = x.tipo === "camparte";
+        await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: para, subject: cam ? `Horario de vigilancia de cámaras · ${dd}/${mm}/${yy}` : `Parte personal unidad entrada · ${dd}/${mm}/${yy}`,
+          text: cam ? `A la orden.\n\nSe adjunta el horario de vigilancia de cámaras de seguridad de la guardia (firma del ${dd}/${mm}/${yy}).` : `A la orden.\n\nSe adjunta el parte de entrada de vehículos del ${dd}/${mm}/${yy}.`, attachments: A.adj });
+        console.log("✔", cam ? "Hoja de cámaras" : "Parte de vehículos", "enviado a", para, "(" + dia + ")");
       } catch (e) { console.error("Parte de vehículos:", e.message || e); }
       if (!A) A = await adjuntosDe(d, x).catch(() => null);
       if (A) await A.borrar();
@@ -502,7 +503,7 @@ async function avisosFirmasNuevas() {
   for (const d of nuevas) await d.ref.update({ avisado: true }).catch(() => 0);
 }
 
-const VERSION_ROBOT = "14-dic-b";
+const VERSION_ROBOT = "14-dic-c";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
