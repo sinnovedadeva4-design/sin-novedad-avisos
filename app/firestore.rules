@@ -181,6 +181,17 @@ service cloud.firestore {
         && request.resource.data.email is string && request.resource.data.email.matches('^[a-z0-9._%+-]+@([a-z0-9-]+[.])*mde[.]es$'));
     }
     // 🔒 Confidencial: SOLO el administrador lo lee y lo edita. Los demás piden el envío y lo genera el robot.
+    // 🙌 Gracias entre compañeros (el robot avisa al que cubrió el servicio)
+    match /gracias/{id} {
+      allow read: if dentro();
+      allow create: if aprobado() && request.resource.data.de == miNombre() && request.resource.data.para is string
+        && request.resource.data.avisado == false && (!("texto" in request.resource.data) || request.resource.data.texto.size() < 200);
+      allow update, delete: if isAdmin();
+    }
+    // 🛡️ Estado de los partes de cada guardia (generado / enviado)
+    match /estadopartes/{k} {
+      allow read, write: if dentro();
+    }
     // 🚗 Lista de vehículos autorizados (la misma que está en papel en la garita): la leen los de dentro, la edita el admin
     match /vehiculos/{id} {
       allow read: if dentro();
