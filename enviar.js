@@ -387,7 +387,7 @@ async function enviarCorreos() {
       try {
         const cfg = (await db.doc("inventario/config").get()).data() || {}, para = String(cfg.para || "").trim();
         if (!/^[a-z0-9._%+-]+@([a-z0-9-]+\.)*mde\.es$/i.test(para)) throw new Error("no hay correo de destino (…mde.es) configurado");
-        A = await adjuntosDe(d, x); const dia = String(x.dia || ""), [yy, mm, dd] = dia.split("-");
+        A = await adjuntosDe(d, x); const dia = String(x.dia || ""), [yy, mm, dd] = sumaDia(dia, 1).split("-"); // fecha: día siguiente a la guardia
         await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: para, subject: `Parte personal unidad entrada · ${dd}/${mm}/${yy}`,
           text: `A la orden.\n\nSe adjunta el parte de entrada de vehículos del ${dd}/${mm}/${yy}.`, attachments: A.adj });
         console.log("✔ Parte de vehículos enviado a", para, "(" + dia + ")");
@@ -502,7 +502,7 @@ async function avisosFirmasNuevas() {
   for (const d of nuevas) await d.ref.update({ avisado: true }).catch(() => 0);
 }
 
-const VERSION_ROBOT = "14-dic-a";
+const VERSION_ROBOT = "14-dic-b";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
