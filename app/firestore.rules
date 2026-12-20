@@ -13,6 +13,9 @@ service cloud.firestore {
     function aprobado() { return signedIn() && exists(/databases/$(database)/documents/aprobados/$(request.auth.uid)); }
     function dentro() { return isAdmin() || aprobado(); }
     function miNombre() { return get(/databases/$(database)/documents/aprobados/$(request.auth.uid)).data.nombre; }
+    // 📋 Partes: solo los compañeros del cuadrante (y el admin) los rellenan; el observador de solo consulta los ve
+    function compa() { return isAdmin() || (aprobado() && miNombre() in get(/databases/$(database)/documents/app/config).data.get("miembros", [])); }
+    function verPartes() { return compa() || (aprobado() && get(/databases/$(database)/documents/aprobados/$(request.auth.uid)).data.get("consulta", false) == true); }
     function registroAbierto() {
       return !exists(/databases/$(database)/documents/app/ajustes)
         || get(/databases/$(database)/documents/app/ajustes).data.cerrado != true;
@@ -160,13 +163,13 @@ service cloud.firestore {
         && request.resource.data.texto is string && request.resource.data.texto.size() < 3000)
         // 🎥 Hojas de partes que cada uno se manda a SU correo militar (el robot comprueba la dirección en correomil/{uid})
         // 📋 Petición de envío del inventario (el robot lo genera; el destino lo fija el administrador)
-        || (aprobado() && request.resource.data.tipo == "inventario" && request.resource.data.uid == request.auth.uid
+        || (compa() && request.resource.data.tipo == "inventario" && request.resource.data.uid == request.auth.uid
           && id == "inv_" + request.resource.data.dia + "_" + request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
-        || (aprobado() && request.resource.data.tipo == "camparte" && request.resource.data.uid == request.auth.uid
+        || (compa() && request.resource.data.tipo == "camparte" && request.resource.data.uid == request.auth.uid
           && id == "camp_" + request.resource.data.dia + "_" + request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
-        || (aprobado() && request.resource.data.tipo == "vehiculos" && request.resource.data.uid == request.auth.uid
+        || (compa() && request.resource.data.tipo == "vehiculos" && request.resource.data.uid == request.auth.uid
           && id == "veh_" + request.resource.data.dia + "_" + request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
         || (aprobado() && request.resource.data.tipo == "camaras" && request.resource.data.uid == request.auth.uid
@@ -190,26 +193,27 @@ service cloud.firestore {
     }
     // 🛡️ Estado de los partes de cada guardia (generado / enviado)
     match /estadopartes/{k} {
-      allow read, write: if dentro();
+      allow read: if verPartes();
+      allow write: if compa();
     }
     // 🚗 Lista de vehículos autorizados (la misma que está en papel en la garita): la leen los de dentro, la edita el admin
     match /vehiculos/{id} {
-      allow read: if dentro();
+      allow read: if verPartes();
       allow write: if isAdmin() && request.resource.data.texto is string && request.resource.data.texto.size() < 60000;
     }
     // 🚗 Parte de entrada de cada día (lo rellenan los de guardia)
     match /partesveh/{k} {
-      allow read: if dentro();
-      allow write: if dentro() && request.resource.data.filas is list && request.resource.data.filas.size() <= 300;
+      allow read: if verPartes();
+      allow write: if compa() && request.resource.data.filas is list && request.resource.data.filas.size() <= 300;
     }
     match /inventario/{id} {
       allow read, write: if isAdmin();
     }
     // 🎥 Horario de cámaras de cada día (turnos y responsables)
     match /camaras/{k} {
-      allow read: if dentro();
-      allow delete: if dentro();
-      allow create, update: if dentro() && request.resource.data.turnos is list && request.resource.data.turnos.size() <= 20;
+      allow read: if verPartes();
+      allow delete: if compa();
+      allow create, update: if compa() && request.resource.data.turnos is list && request.resource.data.turnos.size() <= 20;
     }
     // Justificantes (médico, examen…): los sube quien pide el cambio; solo los ven él y el admin. El robot los adjunta al correo y los borra.
     match /justificantes/{id} {
