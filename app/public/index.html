@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-20d",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-20e",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2336,6 +2336,7 @@ function vVehiculos(){vehCargar();const k=S.vehDia||camDiaActual();pvSub(k);cons
   let h=`<div class="mnav"><h2>🚗 Vehículos</h2><button class="btn sm" data-a="parte" data-v="">‹ Partes</button></div>`;
   h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="vehdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${k===camDiaActual()?"Guardia de hoy":"Guardia"} · parte del ${parse(addDays(k,1)).getDate()} de ${MESES[parse(addDays(k,1)).getMonth()].toLowerCase()} · firma ${esc(jefe(k)||"—")}</div></div><button class="ib" data-a="vehdia" data-v="${addDays(k,1)}">›</button></div>`;
   if(ed){vehHist();h+=`<input id="vbus" class="vbus" placeholder="Matrícula o apellido…" autocomplete="off" autocapitalize="characters" value="${esc(q)}"><div id="vsugs">${vehSugs(q,k)}</div>`;
+    h+=`<button class="btn sm" data-a="vehfoto" style="width:100%;justify-content:center;margin-top:8px">📷 Leer foto del parte (lo apuntado de noche)</button>`;
     const U=S._vehUndo;if(U&&U.k===k&&Date.now()-U.t<12000)h+=`<div class="vundo">✔ <b>${esc(U.txt)}</b><span class="grow"></span><button class="btn sm" data-a="vehundo">↩ Deshacer</button></div>`;
     const HB=vehHabituales(k);if(HB.length&&!q)h+=`<div class="sec" style="margin-top:14px">⚡ Habituales · un toque y dentro</div><div class="vhab">${HB.map(x=>`<button class="${x.of?"of":""}" data-a="vehadd" data-v="${esc(x.mat)}"><b>${esc(x.of?x.veh.split(" ").slice(0,2).join(" "):nomVis(x))}</b><span>${esc(x.mat)}</span></button>`).join("")}</div>`}
   if(!F)return h+SKEL("x");
@@ -2367,6 +2368,51 @@ function sheetVehFila(k,i,pre){return ()=>{const F=PV[k]||[],f=i>=0?F[i]:pre||{}
   <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vfof" ${f.of?"checked":""}> Vehículo oficial (sale en amarillo)</label>
   <div class="btns"><button class="btn pri" data-a="vehfsave" data-v="${i}" data-p="${k}">Guardar</button>${i>=0?`<button class="btn no" data-a="vehfdel" data-v="${i}" data-p="${k}">Borrar</button>`:""}<button class="btn" data-a="close">Cancelar</button></div>`}}
 function sheetVehLista(){return `<h3 style="text-transform:none">✏️ Vehículos autorizados</h3><p class="small muted">Una línea por vehículo:<br><code>EMPLEO | NOMBRE Y APELLIDOS | VEHÍCULO | MATRÍCULA</code><br>Opcional, al final: <code>| APELLIDO</code> para elegir el que sale en el parte.<br>Vehículos oficiales: <code>OFICIAL | | MERCEDES VITO AZUL | 8116-GKM</code></p><textarea id="vehtxt" style="width:100%;min-height:340px;font:12px/1.45 ui-monospace,monospace;background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px">${esc(VEH.texto||"")}</textarea><div class="btns"><button class="btn pri" data-a="vehlistasave">Guardar</button><button class="btn" data-a="close">Cancelar</button></div>`}
+
+/* ---- 📷 Leer una foto del Excel de particulares y meter las filas (OCR en el propio móvil: la foto no sale del teléfono) ---- */
+let _tess=null;
+function cargarTess(){if(window.Tesseract)return Promise.resolve(window.Tesseract);if(_tess)return _tess;
+  _tess=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{_tess=null;ko(new Error("No se pudo cargar el lector"))};document.head.appendChild(sc)});return _tess}
+function fotoPrep(file){return new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const M=2400,r=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
+  const x=c.getContext("2d");x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];g=Math.max(0,Math.min(255,(g-128)*1.6+150));p[i]=p[i+1]=p[i+2]=g}x.putImageData(d,0,0);URL.revokeObjectURL(u);ok(c)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("No pude abrir la foto"))};im.src=u})}
+/* matrícula española: 4 números + 3 letras (corrige O/0, I/1, S/5, B/8 típicos del lector) */
+function vfMats(linea){const L=[],t=String(linea).toUpperCase().replace(/[‐–—_]/g,"-");
+  const rx=/([0-9OIlSBZ]{4})\s*-?\s*([A-Z0-9]{3})(?![A-Z0-9])/g;let m;
+  while((m=rx.exec(t))){const num=m[1].replace(/O/g,"0").replace(/[Il]/g,"1").replace(/S/g,"5").replace(/B/g,"8").replace(/Z/g,"2"),let_=m[2].replace(/0/g,"O").replace(/1/g,"I").replace(/5/g,"S").replace(/8/g,"B").replace(/2/g,"Z");
+    if(/^\d{4}$/.test(num)&&/^[A-Z]{3}$/.test(let_))L.push(num+let_)}return L}
+/* después de la matrícula vienen: OCUPANTES (**** o nombres) · HORA ENTRADA · HORA SALIDA */
+function vfHoras(resto){const L=[],rx=/(\*{2,}|[x×+#]{3,})|(?:^|[^0-9])([01]?\d|2[0-3])\s*[:.,;]\s*([0-5]\d)(?![0-9])/gi;let m;
+  while((m=rx.exec(resto)))L.push(m[1]?"*":m[2].padStart(2,"0")+":"+m[3]);
+  let o,i,s;if(L.length>=3)[o,i,s]=L.slice(-3);else if(L.length===2){if(L[0]==="*")[o,i]=L;else[i,s]=L}else i=L[0];
+  const h=t=>t&&t!=="*"?t:"";return {hin:h(i),hout:h(s)}}
+function vfPos(linea){const m=/[0-9OIlSBZ]{4}\s*-?\s*[A-Z0-9]{3}(?![A-Z0-9])/i.exec(String(linea).toUpperCase());return m?m.index+m[0].length:0}
+function vfParse(texto,k){const dentro=new Map((PV[k]||[]).map((f,i)=>[vNorm(f.mat),i])),per=vehPersonas(),vistos=new Set(),R=[];
+  for(const linea of String(texto).split(/\n/)){const ms=vfMats(linea);if(!ms.length)continue;const mk=ms[0];const pos=vfPos(linea);if(vistos.has(mk))continue;vistos.add(mk);
+    const x=VEH.list.find(y=>y.k===mk),hs=vfHoras(linea.slice(pos)),n=vNorm(linea);
+    let f={mat:x?x.mat:mk.slice(0,4)+" "+mk.slice(4),veh:x?x.veh:"",emp:"",nom:"",nc:"",ocu:"*****",hin:hs.hin||"****",hout:hs.hout,of:!!(x&&x.of)};
+    if(x&&!x.of){f.emp=empAbr(x.emp);f.nom=x.corto;f.nc=x.nombre}
+    else{const pz=per.filter(y=>y.corto.length>=4&&n.includes(vNorm(y.corto)));if(pz.length===1){f.emp=empAbr(pz[0].emp);f.nom=pz[0].corto;f.nc=pz[0].nombre}}
+    const ya=dentro.has(mk)?dentro.get(mk):-1;
+    R.push({f,ok:!x?false:true,ya,conocida:!!x,usar:ya<0||(!!f.hout&&!(PV[k][ya]||{}).hout)})}
+  return R}
+function sheetVehFoto(){const V=S._vf;if(!V)return "";
+  if(V.estado)return `<h3 style="text-transform:none">📷 Leyendo la foto…</h3><p class="small muted" style="text-align:center;padding:20px 0">${esc(V.estado)}</p><div class="btns"><button class="btn" data-a="close">Cancelar</button></div>`;
+  const R=V.filas;
+  return `<h3 style="text-transform:none">📷 Esto he leído</h3><p class="small muted">Revisa y desmarca lo que esté mal. Las horas se pueden corregir. Lo que ya estaba en la app no se duplica: solo se le pone la salida si falta.</p>
+  ${R.length?R.map((r,i)=>`<div class="card" style="padding:8px 10px;margin:6px 0;${r.conocida?"":"border-color:#c98a1a"}"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="vfchk" data-i="${i}" ${r.usar?"checked":""}><b>${esc(r.f.mat)}</b><span class="small muted">${esc(r.f.veh||(r.conocida?"":"⚠️ no está en la lista"))}</span></label>
+    <div class="small" style="margin:4px 0 6px 26px">${esc([r.f.emp,r.f.nc||r.f.nom].filter(Boolean).join(" ")||(r.f.of?"🟨 Oficial · conductor sin leer (edítalo luego)":"Conductor sin leer (edítalo luego)"))}${r.ya>=0?` · <span class="muted">ya estaba en la app</span>`:""}</div>
+    <div class="field" style="margin-left:26px;align-items:center;gap:6px"><span class="small muted">Entrada</span><input class="vfin" data-i="${i}" type="time" value="${esc(/^\d\d:\d\d$/.test(r.f.hin)?r.f.hin:"")}" style="max-width:110px"><span class="small muted">Salida</span><input class="vfout" data-i="${i}" type="time" value="${esc(r.f.hout||"")}" style="max-width:110px"></div></div>`).join(""):`<p class="small" style="padding:10px 0">No he encontrado ninguna matrícula. Prueba con la foto más recta, más cerca y sin reflejos.</p>`}
+  <div class="btns">${R.length?`<button class="btn pri" data-a="vehfotook">Añadir las marcadas</button>`:""}<button class="btn" data-a="vehfoto">📷 Otra foto</button><button class="btn" data-a="close">Cancelar</button></div>`}
+function vehFoto(){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");
+  inp.onchange=async()=>{const file=inp.files&&inp.files[0];if(!file)return;const k=S.vehDia||camDiaActual();
+    S._vf={k,estado:"Preparando el lector (la primera vez tarda un poco)…",filas:[]};openSheet(sheetVehFoto);
+    const set=t=>{if(S._vf){S._vf.estado=t;if(typeof refreshSheet==="function")refreshSheet()}};
+    try{const T=await cargarTess();set("Mejorando la foto…");const c=await fotoPrep(file);set("Leyendo matrículas y horas…");
+      const r=await T.recognize(c,"eng",{logger:m=>{if(m&&m.status==="recognizing text")set(`Leyendo… ${Math.round((m.progress||0)*100)}%`)}});
+      if(!S._vf)return;S._vf.filas=vfParse(r.data.text||"",k);S._vf.estado="";if(typeof refreshSheet==="function")refreshSheet()}
+    catch(e){S._vf=null;closeSheet();toast("❌ "+((e&&e.message)||"No se pudo leer la foto"))}};
+  inp.style.display="none";document.body.appendChild(inp);inp.addEventListener("change",()=>setTimeout(()=>inp.remove(),1000));inp.click()}
 async function vehPDF(k){
   const L=await cargarPDFLib(),{PDFDocument,StandardFonts,rgb}=L,doc=await PDFDocument.create(),B=await doc.embedFont(StandardFonts.HelveticaBold),R=await doc.embedFont(StandardFonts.Helvetica),K=rgb(0,0,0),RED=rgb(.45,.07,.1),YEL=rgb(1,.92,.1);
   const F=PV[k]||[],cols=[["VEHÍCULO",.16],["MATRÍCULA",.11],["EMPLEO",.08],["NOMBRE Y\nAPELLIDOS",.12],["OCUPANTES",.33],["HORA\nENTRADA",.1],["HORA\nSALIDA",.1]];
@@ -3790,6 +3836,13 @@ document.addEventListener("click",async e=>{
       if(i>=0)F[i]=f;else F.push(f);closeSheet();pvGuardar(k,F,"Guardado ✔");break}
     case "vehfdel":{const k=p,F=(PV[k]||[]).slice();F.splice(Number(v),1);closeSheet();pvGuardar(k,F,"Entrada borrada");break}
     case "vehpdf":vehCompartir(v);break;
+    case "vehfoto":closeSheet();vehFoto();break;
+    case "vehfotook":{const V=S._vf;if(!V)break;const k=V.k,F=(PV[k]||[]).slice();let nu=0,sa=0;
+      document.querySelectorAll(".vfchk").forEach(ch=>{if(!ch.checked)return;const i=+ch.dataset.i,r=V.filas[i];if(!r)return;
+        const hin=(document.querySelector(`.vfin[data-i="${i}"]`)||{}).value||"",hout=(document.querySelector(`.vfout[data-i="${i}"]`)||{}).value||"";
+        if(r.ya>=0&&F[r.ya]){if(hout&&!F[r.ya].hout){F[r.ya]={...F[r.ya],hout};sa++}return}
+        F.push({...r.f,hin:hin||"****",hout});nu++});
+      S._vf=null;closeSheet();if(nu||sa)pvGuardar(k,F,`✔ ${nu} entrada${nu===1?"":"s"}${sa?` · ${sa} salida${sa===1?"":"s"}`:""} desde la foto`);else toast("No había nada nuevo que añadir");break}
     case "vehmail":vehCorreo(v);break;
     case "vehlista":if(S.isOwner)openSheet(sheetVehLista);break;
     case "vehlistasave":{if(!S.isOwner)break;const t=($("vehtxt")||{}).value||"";if(await w(()=>S.db.doc("vehiculos/lista").set({texto:t,por:S.yo||"",fecha:new Date().toISOString()}),`Lista guardada · ${vehParse(t).length} vehículos ✔`)){VEH.texto=t;VEH.list=vehParse(t);logAdmin("Lista de vehículos editada");closeSheet();render()}break}
