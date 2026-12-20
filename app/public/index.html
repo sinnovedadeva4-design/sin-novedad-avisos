@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-20g",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-21a",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1413,7 +1413,7 @@ function renderHdr(){
   {const m=$("mbyo");if(m)m.innerHTML=S.yo?`<button class="mechip" data-a="tab" data-v="aj">${av(S.yo,24)}<span>${esc(S.yo)}</span></button>`:""}
   h+=`</div>`;
   if(false)h+=`<button class="alert" data-a="actualizar" style="background:rgba(31,168,85,.15);border-color:#1fa855;color:inherit;cursor:pointer"><span style="font-size:20px">🔄</span><span class="grow"><b>Hay una versión nueva de la app.</b> Toca aquí para actualizar.</span><b style="color:#1fa855">Actualizar ›</b></button>`;
-  if(navigator.onLine===false)h+=`<div class="alert" style="background:rgba(150,150,150,.14);border-color:rgba(150,150,150,.5);color:inherit">📴 <span><b>Sin conexión</b> · Ves el último cuadrante guardado. Lo que hagas se enviará al volver la cobertura.</span></div>`;
+  if(navigator.onLine===false)h+=`<div class="alert" style="background:rgba(150,150,150,.14);border-color:rgba(150,150,150,.5);color:inherit">📴 <span><b>Sin conexión</b> · Ves el último cuadrante guardado${S.offT?` (${cuandoTxt(S.offT)})`:""}. Lo que hagas se enviará al volver la cobertura.</span></div>`;
   {const nc=comunNuevos();if(nc.length&&S.tab!=="tab")h+=`<button class="alert" data-a="tab" data-v="tab" style="background:rgba(77,163,255,.13);border-color:#4da3ff;color:inherit"><span style="font-size:18px">📢</span><span><b>Nuevo comunicado</b> · ${esc(String(nc[0].titulo||nc[0].texto).replace(/\*\*/g,"").slice(0,60))}${String(nc[0].titulo||nc[0].texto).length>60?"…":""}</span><span style="margin-left:auto">›</span></button>`}
   h+=plazoHtml()+avisoHtml();
   for(const c of respuestas().slice(0,3)){const ok=c.estado==="aceptado";
@@ -2612,12 +2612,42 @@ async function sheetFirmasEquipo(){/* 👥 Solo admin: firma, móvil y avisos de
   const ic=(ok,t)=>`<span title="${t}" style="display:inline-flex;align-items:center;gap:3px;font-size:12px;padding:2px 7px;border-radius:999px;${ok?"background:var(--mineBg);color:var(--mine)":"background:var(--pendBg);color:var(--pend)"}">${t} ${ok?"✓":"✗"}</span>`;
   const fila=p=>{const e=est(p),pi=PI[p];return `<div class="pa" style="align-items:flex-start">${av(p,28)}<div class="grow"><b>${esc(p)}</b> <span class="small muted">${esc(emp(p)||"")}</span>
     <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">${ic(e.c,"👤 Cuenta")}${ic(e.f,"✍️ Firma")}${ic(e.t,"📱 Móvil")}${ic(e.a,"🔔 Avisos")}</div>
-    ${pi&&pi.ultimo?`<div class="small muted" style="margin-top:4px">Último aviso recibido ${cuandoTxt(pi.ultimo)}</div>`:""}</div>
+    <div style="margin-top:4px">${avisoInfo(p)}</div>${e.c?"":`<button class="btn sm" data-a="invitar" data-v="${esc(p)}" style="margin-top:6px">📨 Invitar</button>`}</div>
     ${e.f?`<img src="${F[p]}" alt="" style="height:30px;max-width:80px;object-fit:contain;background:#fff;border-radius:6px;padding:2px;margin-top:4px">`:""}</div>`};
   const n=S.miembros.length,todo=L.filter(p=>!falta(p)).length;
   return `<h3 style="text-transform:none">👥 Estado del equipo</h3><div class="tl-chips" style="margin-bottom:8px"><span class="tl-chip b">👤 ${tot.c}/${n} cuenta</span><span class="tl-chip b">✍️ ${tot.f}/${n} firma</span><span class="tl-chip b">📱 ${tot.t}/${n} móvil</span><span class="tl-chip b">🔔 ${tot.a}/${n} avisos</span><span class="tl-chip">✅ ${todo} completos</span></div>`+
     `<div class="card" style="padding:4px 12px">${L.map(fila).join("")}</div>`+
     `<p class="small muted" style="margin-top:8px">Primero salen los que más les falta. Cuando alguien guarda su firma te llega un aviso.</p><div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}
+/* ---- 📊 Resumen del mes (solo admin): servicios, horas, cambios y favores de cada uno ---- */
+function resumenMes(mm){const L=S.miembros.map(p=>{let G=0,I=0;for(const k in S.guardias){if(!k.startsWith(mm))continue;const t=(S.guardias[k].s||{})[p];if(t==="G")G++;else if(t&&/(^|\/)I($|\/)/.test(t))I++}
+    const camb=S.cambios.filter(c=>c.estado==="aceptado"&&movsDe(c).some(m=>m.dia.startsWith(mm)&&(m.entra===p||m.sale===p))).length;
+    const F=favores()[p]||{};let leDeben=0,debe=0;for(const n of Object.values(F)){if(n>0)leDeben+=n;else debe-=n}
+    return {p,G,I,h:G*((S.horas||{}).G??24)+I*((S.horas||{}).I??0),camb,leDeben,debe}});
+  const act=L.filter(x=>x.G+x.I),mG=act.length?act.reduce((a,x)=>a+x.G,0)/act.length:0;return {L,mG}}
+function sheetResumenMes(){return ()=>{const mm=S.resMes||key(new Date(new Date().getFullYear(),new Date().getMonth()-1,1)).slice(0,7);
+  const [y,m]=mm.split("-").map(Number),{L,mG}=resumenMes(mm),mx=Math.max(1,...L.map(x=>x.G+x.I));
+  const tot=L.reduce((a,x)=>({G:a.G+x.G,I:a.I+x.I,c:a.c+x.camb}),{G:0,I:0,c:0}),camMes=S.cambios.filter(c=>c.estado==="aceptado"&&movsDe(c).some(x=>x.dia.startsWith(mm))).length;
+  const orden=L.slice().sort((a,b)=>(b.G-a.G)||(b.I-a.I)||rango(a.p)-rango(b.p));
+  const carg=orden.filter(x=>x.G>=mG+2),poco=orden.filter(x=>(x.G+x.I)&&x.G<=mG-2);
+  return `<div class="mnav"><h3 style="text-transform:none;margin:0">📊 Resumen de ${MESES[m-1]} ${y}</h3></div>
+  <div class="row" style="gap:8px;margin:6px 0 10px"><button class="ib" data-a="resmes" data-v="-1">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${MESES[m-1]} ${y}</b></div><button class="ib" data-a="resmes" data-v="1">›</button></div>
+  <div class="tl-chips" style="margin-bottom:8px"><span class="tl-chip b">🪖 ${tot.G} guardias</span><span class="tl-chip b">🌙 ${tot.I} imaginarias</span><span class="tl-chip b">🔄 ${camMes} cambios</span><span class="tl-chip b">⚖️ media ${mG.toFixed(1)} G</span></div>
+  ${carg.length?`<div class="small" style="color:#e0b84f;margin-bottom:4px">⚠️ Van cargados: ${carg.map(x=>`<b>${esc(x.p)}</b> (${x.G} G)`).join(", ")}</div>`:""}${poco.length?`<div class="small muted" style="margin-bottom:6px">🪶 Con menos guardias: ${poco.map(x=>`${esc(x.p)} (${x.G} G)`).join(", ")}</div>`:""}
+  <div class="card" style="padding:4px 12px">${orden.map(x=>`<div class="pa" style="align-items:center">${av(x.p,26)}<div class="grow"><div class="row" style="gap:6px"><b>${esc(x.p)}</b><span class="small muted">${x.G} G · ${x.I} I · ${x.h} h</span></div>
+    <div style="display:flex;height:7px;border-radius:4px;overflow:hidden;background:var(--s2);margin:4px 0"><span style="width:${x.G/mx*100}%;background:var(--g,#c0392b)"></span><span style="width:${x.I/mx*100}%;background:var(--i,#2e86de)"></span></div>
+    <div class="small muted">${x.camb?`🔄 ${x.camb} cambio${x.camb>1?"s":""}`:""}${x.leDeben?` · 🤝 le deben ${x.leDeben}`:""}${x.debe?` · debe ${x.debe}`:""}${x.G>=mG+2?` · <span style="color:#e0b84f">va cargado</span>`:""}</div></div></div>`).join("")}</div>
+  <p class="small muted" style="margin-top:8px">Cuenta lo que hay en el cuadrante con todos los cambios aplicados. Los favores son los pendientes de hoy.</p><div class="btns"><button class="btn" data-a="close">Cerrar</button></div>`}}
+/* ---- 📨 Invitar a un compañero: enlace + WhatsApp + QR (el nombre viene puesto) ---- */
+let _qrlib=null;
+function cargarQR(){if(window.qrcode)return Promise.resolve(window.qrcode);if(_qrlib)return _qrlib;_qrlib=new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";sc.onload=()=>ok(window.qrcode);sc.onerror=()=>{_qrlib=null;ko(new Error("qr"))};document.head.appendChild(sc)});return _qrlib}
+const linkInv=p=>`${APP_URL}?soy=${encodeURIComponent(p)}&n=${encodeURIComponent(full(p))}&e=${encodeURIComponent(emp(p)||"")}`;
+function sheetInvitar(p){return ()=>{const L=linkInv(p),tel=telDe(p);
+  const txt=`¡Hola ${p}! Te invito a Sin Novedad, la app de la guardia del EVA 4: cuadrante, cambios, avisos la víspera y partes.\n\n1️⃣ Abre este enlace en el móvil y entra con tu cuenta de Google:\n${L}\n2️⃣ Envía la solicitud (ya sale tu nombre) y te apruebo.\n3️⃣ Instálala en la pantalla de inicio y la app te guía con la firma, el móvil y los avisos.`;
+  if(!S._qr||S._qr.p!==p){S._qr={p,svg:""};cargarQR().then(q=>{const g=q(0,"M");g.addData(L);g.make();S._qr={p,svg:g.createSvgTag({cellSize:4,margin:2,scalable:true})};refreshSheet()}).catch(()=>{})}
+  return `<h3 style="text-transform:none">📨 Invitar a ${esc(p)}</h3><p class="small muted">Le llega un enlace con su nombre ya puesto. Cuando envíe la solicitud, te sale arriba para aprobarle con un toque.</p>
+  <div style="background:#fff;border-radius:12px;padding:10px;max-width:220px;margin:8px auto">${S._qr.svg||`<div class="small" style="color:#666;text-align:center;padding:60px 0">Generando QR…</div>`}</div>
+  <p class="small muted" style="text-align:center;margin-top:0">Que lo escanee con la cámara de su móvil</p>
+  <div class="btns">${tel?`<a class="btn pri" style="text-decoration:none" href="https://wa.me/${tel}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">💬 Enviar por WhatsApp</a>`:""}<button class="btn" data-a="invcopiar" data-v="${esc(p)}">📋 Copiar mensaje</button><button class="btn" data-a="close">Cerrar</button></div>`}}
 function favParejas(){const f=favores(),L=[];for(const a in f)for(const [b,n] of Object.entries(f[a]))if(n>0)L.push({acreedor:a,deudor:b,n});return L.sort((x,y)=>y.n-x.n||x.deudor.localeCompare(y.deudor))}
 const favOrigen=c=>c.porAdmin?"adm":c.correo?"mail":"sin";
 const FAVTAG={adm:'<span class="tl-chip p">🛠️ Por ti</span>',mail:'<span class="tl-chip b">✉️ Con correo</span>',sin:'<span class="tl-chip">Sin correo</span>'};
@@ -2664,8 +2694,35 @@ function heroServicio(f){const on=servAhora();
   if(!nx)return `<div class="card hero" style="margin-top:14px"><div class="lbl">Próximo servicio</div><div class="date">Ninguno a la vista 🎉</div></div>`;
   const n=faltan(nx),ini=relevoMs(nx),wx=ini-Date.now()<7*864e5?wxHtml(ini,ini+864e5,`Previsión para tu ${(TIPO[tipoDe(nx,S.yo)]||"servicio").toLowerCase()}`):"";return `<div class="card hero" style="margin-top:14px"><div class="hrow"><div class="grow"><div class="lbl">Próximo servicio · ${esc(TIPO[tipoDe(nx,S.yo)])}</div><div class="date">${largo(nx)}</div><div class="small muted" style="margin-top:4px">${n===0?"Hoy":n===1?"Mañana":`Dentro de ${n} días`} · relevo a las ${esc(S.relevo||"08:00")}</div></div>${ringHtml()}</div>${wx}</div>`}
 setInterval(()=>{const r=document.getElementById("ring");if(!r||document.hidden)return;const wasOn=r.classList.contains("on"),nu=ringHtml();if(!nu){render();return}const t=document.createElement("div");t.innerHTML=nu;const n=t.firstChild;if(n.classList.contains("on")!==wasOn){render();return}r.querySelector(".rf").setAttribute("stroke-dashoffset",n.querySelector(".rf").getAttribute("stroke-dashoffset"));r.querySelector(".rt").innerHTML=n.querySelector(".rt").innerHTML},20000);
+/* ---- 📶 Sin cobertura: copia local del cuadrante para abrir la app sin señal ---- */
+let _offT=null;
+function guardarOff(){if(!S.uid||!S.yo)return;clearTimeout(_offT);_offT=setTimeout(()=>{try{
+  const desde=addDays(hoy(),-45),g={};for(const k in S.guardias)if(k>=desde)g[k]=S.guardias[k];
+  const cm=(S.cambios||[]).filter(c=>c.estado==="pendiente"||movsDe(c).some(m=>m.dia>=desde)).slice(-250);
+  const o={t:new Date().toISOString(),yo:S.yo,obs:!!S.obs,consulta:!!S.consulta,miembros:S.miembros,detalle:S.detalle,horas:S.horas,ex:S.ex,guardias:g,cambios:cm,libres:S.libres||{},tel:S.tel||{}};
+  lsSet("cv_off_"+S.uid,JSON.stringify(o))}catch(e){}},4000)}
+function cargarOff(uid){try{const o=JSON.parse(lsGet("cv_off_"+uid)||"null");if(!o||!o.yo)return false;
+  S.miembros=o.miembros||[];S.detalle=o.detalle||{};S.horas=o.horas||{G:24,I:0};S.ex=o.ex||[];S.guardias=o.guardias||{};S.cambios=o.cambios||[];S.libres=o.libres||{};S.tel=o.tel||{};
+  S.yo=o.yo;S.obs=!!o.obs;S.consulta=!!o.consulta;S.offT=o.t;S.idOk=true;for(const k in S.loaded)S.loaded[k]=true;return true}catch(e){return false}}
+/* ---- 🔔 Avisos que no se pierden: estado propio, reactivar aquí y probar en este móvil ---- */
+function subMiPush(){if(!S.uid||S._miPushSub||!S.db)return;S._miPushSub=1;S.db.doc("push/"+S.uid).onSnapshot(x=>{S.miPush=x.exists?x.data():null;if(S.tab==="aj"||S.tab==="mis")render()},()=>{})}
+const esStand=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+function pushAuto(){/* al abrir la app instalada (permiso ya dado), este móvil pasa a ser el que recibe los avisos · como mucho cada 3 días */
+  try{if(!window.PUSH||!PUSH.disponible||!S.yo||S.obs||S._pushAutoHecho)return;if(!("Notification" in window)||Notification.permission!=="granted")return;if(esMovil()&&!esStand())return;
+    const k="cv_pushauto_"+S.uid,t=Number(lsGet(k)||0);if(PUSH.activo&&Date.now()-t<3*864e5)return;S._pushAutoHecho=1;
+    PUSH.activar(S.yo).then(()=>{lsSet(k,String(Date.now()));render()}).catch(()=>{})}catch(e){}}
+function avisoProblema(){/* texto si lo más probable es que los avisos no le lleguen a este móvil */
+  if(!window.PUSH||!PUSH.disponible||!S.yo||S.obs)return "";
+  if("Notification" in window&&Notification.permission==="denied")return "Tienes las notificaciones de Sin Novedad bloqueadas en los ajustes del móvil.";
+  const p=S.miPush;if(p&&p.fallo&&String(p.fallo)>String(p.ultimo||""))return "Tu último aviso no se pudo entregar.";
+  if(!PUSH.activo&&p&&p.token&&(!esMovil()||esStand()))return "Tus avisos van a otro móvil o a otra instalación de la app, no a este.";
+  return ""}
+function avisoBanner(){const t=avisoProblema();if(!t)return "";
+  return `<div class="alert" style="background:rgba(224,184,79,.12);border-color:rgba(224,184,79,.55);color:inherit;align-items:center">🔕 <span class="grow"><b>Puede que no te lleguen los avisos.</b> ${esc(t)}</span>${/bloqueadas/.test(t)?"":`<button class="btn sm pri" data-a="push">Recibirlos aquí</button>`}</div>`}
+async function probarAvisoLocal(){try{if(!("Notification" in window)||Notification.permission!=="granted"){toast("Primero activa los avisos");return}
+  const r=await navigator.serviceWorker.ready;await r.showNotification("🔔 Prueba de Sin Novedad",{body:"Si ves esto, este móvil puede mostrar los avisos.",tag:"prueba"});toast("Enviada: mira tus notificaciones")}catch(e){toast("Este móvil no ha podido mostrar la notificación")}}
 function vMis(){
-  const f=misFuturas(S.yo);let h="";
+  const f=misFuturas(S.yo);let h="";subMiPush();pushAuto();h+=avisoBanner();
   /* 1 · Lo principal: tu próximo servicio (o el modo guardia si estás de servicio) */
   h+=heroServicio(f);
   /* 2 · Accesos rápidos en una fila */
@@ -2776,6 +2833,7 @@ function vHist(){
    const H0=h;h="";
   if(verOficial())h+=`<div class="card"><div class="row"><div class="grow"><b>📄 Cuadrante en PDF o Excel</b><div class="small muted">${MESES[mo]} tal cual queda con todos los cambios, con el aspecto del oficial. En el móvil se abre el menú para guardarlo en Archivos o enviarlo</div></div><button class="btn pri sm" data-a="pdfmes">PDF</button><button class="btn sm" data-a="xlsxmes" style="margin-left:6px">📊 Excel</button></div></div>`;
   if(S.isOwner)h+=`<button class="opt" data-a="firmasequipo"><span style="font-size:22px">👥</span><div class="grow"><b>Estado del equipo</b><div class="sub">Quién tiene cuenta, firma, móvil y avisos</div></div>›</button>`;
+  if(S.isOwner)h+=`<button class="opt" data-a="resumenmes"><span style="font-size:22px">📊</span><div class="grow"><b>Resumen del mes</b><div class="sub">Guardias, horas, cambios y favores de cada uno · quién va cargado</div></div>›</button>`;
   if(S.isOwner){const n=favParejas().length;h+=`<button class="opt" data-a="favtodos"><span style="font-size:22px">🤝</span><div class="grow"><b>Favores del equipo</b><div class="sub">${n?`${n} deuda${n>1?"s":""} pendiente${n>1?"s":""} · ver de qué cambio sale y saldar`:"Nadie le debe nada a nadie"}</div></div>›</button>`}
   if(S.isOwner)h+=`<button class="opt" data-a="gen"><span style="font-size:22px">🗓️</span><div class="grow"><b>Generador de cuadrante</b><div class="sub">Propuesta equilibrada para el mando, en PDF</div></div>›</button>`;
   if(verOficial())h+=`<button class="opt" data-a="estad"><span style="font-size:22px">📈</span><div class="grow"><b>Estadísticas de cambios</b><div class="sub">Quién pide y quién cubre más, días que más se cambian…</div></div>›</button>`;
@@ -3213,6 +3271,7 @@ function vArchivo(){
   }
   return h;
 }
+const invEmp=e=>{const u=String(e||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return u.startsWith("SARGENTO")?"Sargento":u.startsWith("CABO MAYOR")?"Cabo Mayor":u.startsWith("CABO RV")?"Cabo RV":u.startsWith("CABO 1")||u.startsWith("C1")?"Cabo 1º":u.startsWith("CABO")?"Cabo":u.startsWith("SOLDADO")?"Soldado":""};
 function vLogin(){
   if(!AUTH.configurado)return `<div class="card" style="margin-top:20px"><b>Falta configurar Firebase</b><p class="small muted">Rellena el archivo <b>config.js</b> con los datos de tu proyecto (mira la guía LEEME).</p></div>`;
   const e=S.loginErr?`<div class="warn">${esc(S.loginErr)}</div>`:"",ok=S.loginOk?`<div class="warn" style="background:rgba(70,209,124,.12);border-color:rgba(70,209,124,.5);color:#8ff0b5">${esc(S.loginOk)}</div>`:"";
@@ -3250,7 +3309,7 @@ function vRegistro(){
   if(mine)return `<div class="card hero" style="margin-top:30px;text-align:center"><div style="font-size:44px">⏳</div><div class="date" style="font-size:26px">Esperando aprobación</div><p class="muted small">Has pedido acceso como <b>${esc(mine.nombreLibre)}</b> (${esc(mine.empleo)}) con <b>${esc(mine.email||S.email)}</b>. El administrador tiene que confirmar que eres tú. En cuanto te apruebe, se abrirá sola.</p></div>${installHint()}`+salirBtn();
   if(S.cerrado)return `<div class="card hero" style="margin-top:30px;text-align:center"><div style="font-size:44px">🔒</div><div class="date" style="font-size:26px">Registro cerrado</div><p class="muted small">Ahora mismo no se admiten solicitudes nuevas. Si eres del equipo, pide al administrador que abra el registro un momento.</p></div>`+salirBtn();
   return `<div class="card hero" style="margin-top:14px"><div class="lbl">Solicitud de acceso</div><div class="date" style="font-size:26px">¿Quién eres?</div><p class="muted small">Escribe tu nombre como sale en el cuadrante. El administrador comprobará que eres tú y te dará acceso.</p>
-  <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><input class="inp" id="snombre" placeholder="Nombre y apellidos" maxlength="60" value="${esc(AUTH.user&&AUTH.user.displayName||"")}"><select class="inp" id="sempleo"><option>Soldado</option><option>Cabo</option><option>Cabo 1º</option><option>Cabo RV</option><option>Cabo Mayor</option><option>Sargento</option><option>Otro</option></select><button class="btn pri full" data-a="solicitar">Enviar solicitud</button></div></div>`+salirBtn();
+  <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${lsGet("cv_soy")?`<div class="small" style="color:var(--mine)">📨 Vienes con la invitación del administrador: revisa tus datos y envía.</div>`:""}<input class="inp" id="snombre" placeholder="Nombre y apellidos" maxlength="60" value="${esc(lsGet("cv_soyn")||AUTH.user&&AUTH.user.displayName||"")}"><select class="inp" id="sempleo">${["Soldado","Cabo","Cabo 1º","Cabo RV","Cabo Mayor","Sargento","Otro"].map(o=>`<option ${invEmp(lsGet("cv_soye"))===o?"selected":""}>${o}</option>`).join("")}</select><button class="btn pri full" data-a="solicitar">Enviar solicitud</button></div></div>`+salirBtn();
 }
 function vImportarDatos(){
   return `<div class="card" style="margin-top:12px"><b>📦 Cargar archivo de cuadrante (.json)</b><p class="small muted">Para los archivos que te prepara Claude, como <b>noviembre-2026.json</b> (cuando el PDF es una foto y no se puede leer aquí).</p><label class="btn pri full" style="cursor:pointer">Elegir archivo<input type="file" id="impjson" accept="application/json,.json" style="display:none"></label></div>`;
@@ -3312,7 +3371,7 @@ function vEquipo(){
   h+=S.miembros.map((p,i)=>`<div class="rank"><span class="pos">${i+1}</span><span data-a="ficha" data-v="${esc(p)}" style="cursor:pointer">${av(p)}</span><div class="grow" data-a="ficha" data-v="${esc(p)}" style="cursor:pointer"><b>${esc(p)}</b>${S.isOwner&&S.pushInfo?(S.pushInfo[p]?' <span title="Avisos activados">🔔</span>':' <span title="Sin avisos" style="opacity:.6">🔕</span>'):""}${telDe(p)?' <span title="Tiene WhatsApp puesto">📱</span>':""}<div class="small muted">${esc(emp(p))} · ${esc(full(p))}</div>${avisoInfo(p)}</div>${S.isOwner?`<div class="rkbtns"><button class="btn sm" data-a="mujer" data-v="${esc(p)}" title="${(S.detalle[p]||{}).mujer?"Mujer (la Cabo…). Pulsa para cambiar":"Hombre (el Cabo…). Pulsa para cambiar"}" style="min-width:34px">${(S.detalle[p]||{}).mujer?"♀":"♂"}</button><button class="btn sm" data-a="ren" data-v="${esc(p)}" title="Cambiar nombre">✏️</button><button class="btn sm" data-a="admtel" data-v="${esc(p)}" title="Móvil">📱</button><button class="btn sm" data-a="up" data-v="${i}" ${i===0?"disabled":""}>▲</button><button class="btn sm" data-a="up" data-v="${i+1}" ${i===S.miembros.length-1?"disabled":""}>▼</button><button class="btn sm no" data-a="delm" data-v="${esc(p)}">✕</button></div>`:""}</div>`).join("");
   if(S.isOwner)h+=`<div class="field" style="margin-top:12px"><input id="newm" placeholder="Apellido (ej. Romero)" maxlength="24"><input id="newfull" placeholder="Nombre completo (opcional)" maxlength="60"><select id="newemp"><option>Soldado</option><option>Cabo</option><option>Cabo 1º</option><option>Cabo Mayor</option><option>Cabo RV</option><option>Sargento</option><option>Sargento 1º</option></select><button class="btn pri" data-a="addm">Añadir</button></div>`;
   h=H0+grupo("comp","🎖️","Compañeros por antigüedad",`${S.miembros.length} personas · orden y fichas`,h+`</div>`);}
-  h+=(window.PUSH&&PUSH.disponible?`<div class="card"><div class="row"><span style="font-size:24px">🔔</span><div class="grow"><b>Avisos en el móvil</b><div class="small muted">${PUSH.activo?"Activados en este móvil: te llegará un aviso la víspera de cada servicio, a las 21:00.":"La víspera de cada guardia o imaginaria, a las 21:00, con una frase."}</div></div>${PUSH.activo?'<span class="tag m">Activos</span>':'<button class="btn pri sm" data-a="push">Activar</button>'}</div></div>`:(window.PUSH&&PUSH.motivo?`<div class="card small muted">🔔 ${esc(PUSH.motivo)}</div>`:""))+installHint()+salirBtn()+`<p class="note">Cómo funciona: cuando alguien te pide un día, uno de los dos lo registra aquí y el otro lo acepta. Desde ese momento ese servicio queda bloqueado y nadie más os lo pedirá.${S.isOwner?" Si el cuadrante oficial trae algo distinto, toca el día y usa «Corregir este día».":""}</p>`;
+  subMiPush();h+=(window.PUSH&&PUSH.disponible?`<div class="card"><div class="row"><span style="font-size:24px">🔔</span><div class="grow"><b>Avisos en el móvil</b><div class="small muted">${PUSH.activo?"Activados en este móvil: te llegará un aviso la víspera de cada servicio, por la tarde-noche.":"La víspera de cada guardia o imaginaria, por la tarde-noche, con una frase."}</div>${S.miPush&&S.miPush.ultimo?`<div class="small" style="margin-top:4px;color:var(--ok,#1fa855)">Último aviso recibido: ${cuandoTxt(S.miPush.ultimo)}${S.miPush.ultimoTitulo?" · "+esc(S.miPush.ultimoTitulo):""}</div>`:""}</div>${PUSH.activo?'<span class="tag m">Activos</span>':'<button class="btn pri sm" data-a="push">Activar</button>'}</div>${avisoProblema()?`<div class="small" style="margin-top:8px;color:#e0b84f">⚠️ ${esc(avisoProblema())}</div>`:""}<div class="btns" style="margin-top:8px">${PUSH.activo?`<button class="btn sm" data-a="push">🔄 Recibirlos en este móvil</button><button class="btn sm" data-a="pushprobar">🧪 Probar aquí</button>`:""}</div></div>`:(window.PUSH&&PUSH.motivo?`<div class="card small muted">🔔 ${esc(PUSH.motivo)}</div>`:""))+installHint()+salirBtn()+`<p class="note">Cómo funciona: cuando alguien te pide un día, uno de los dos lo registra aquí y el otro lo acepta. Desde ese momento ese servicio queda bloqueado y nadie más os lo pedirá.${S.isOwner?" Si el cuadrante oficial trae algo distinto, toca el día y usa «Corregir este día».":""}</p>`;
   h+=`<div class="small muted" style="text-align:center;margin:18px 0 4px;opacity:.7">Sin Novedad · versión ${VERSION_TXT}</div>`;
   return h;
 }
@@ -3498,9 +3557,11 @@ function sheetCambiarMio(k,otro){
         const ds=misFuturas(p).filter(d=>d!==k&&!cambioDe(d,p)&&libre(d,S.yo));
         const v=ds.filter(d=>valido(mk(d))),sd=valido(mk(null)),quiere=v.filter(d=>(lib[p]||[]).includes(d)),noQ=(lib[p]||[]).includes(k);
         const nd=v.length||sd?0:ds.filter(d=>dobles(mk(d),1).length).length;
-        return {p,n:v.length,sd,nd,quiere,noQ}}).filter(x=>x.n||x.sd||x.nd).sort((a,b)=>(b.quiere.length-a.quiere.length)||(a.noQ-b.noQ)||(b.n-a.n));
-      if(cand.length)h+=`<div class="sec" style="margin-top:4px">¿Quién te puede cubrir?</div>`+cand.map(x=>`<button class="opt" data-a="cm-otro" data-v="${k}" data-p="${esc(x.p)}">${av(x.p,30)}<div class="grow"><b>${esc(x.p)}</b><div class="sub">${x.nd?`🔗 ${x.nd} día${x.nd>1?"s":""} con cambio doble`:""}${x.n?`${x.n} día${x.n>1?"s":""} para devolverle`:""}${x.n&&x.sd?" · ":""}${x.sd?"también sin devolver":""}${x.quiere.length?` · <span style="color:var(--pend)">⭐ quiere librar el ${x.quiere.map(corto).join(", ")}</span>`:""}${x.noQ?` · <span style="color:var(--tx3)">🏖️ prefiere librar ese día</span>`:""}${debeA(S.yo,x.p)>0?` · <span style="color:var(--mine)">🤝 te debe ${debeA(S.yo,x.p)}</span>`:debeA(S.yo,x.p)<0?` · <span style="color:var(--tx3)">le debes ${-debeA(S.yo,x.p)}</span>`:""}</div></div>›</button>`).join("");
+        return {p,n:v.length,sd,nd,quiere,noQ,debe:debeA(S.yo,p)}}).filter(x=>x.n||x.sd||x.nd).sort((a,b)=>(b.quiere.length-a.quiere.length)||(a.noQ-b.noQ)||(Math.max(0,b.debe)-Math.max(0,a.debe))||((b.n||b.sd?1:0)-(a.n||a.sd?1:0))||(b.n-a.n)||(Math.min(0,b.debe)-Math.min(0,a.debe)));
+      if(cand.length)h+=`<div class="sec" style="margin-top:4px">¿Quién te puede cubrir?</div>`+cand.map((x,i)=>`<button class="opt" data-a="cm-otro" data-v="${k}" data-p="${esc(x.p)}" ${i===0&&(x.quiere.length||x.debe>0)?'style="border-color:var(--mine)"':""}>${av(x.p,30)}<div class="grow"><b>${esc(x.p)}</b>${i===0&&(x.quiere.length||x.debe>0)?` <span class="small" style="color:var(--mine)">✨ mejor opción</span>`:""}<div class="sub">${x.nd?`🔗 ${x.nd} día${x.nd>1?"s":""} con cambio doble`:""}${x.n?`${x.n} día${x.n>1?"s":""} para devolverle`:""}${x.n&&x.sd?" · ":""}${x.sd?"también sin devolver":""}${x.quiere.length?` · <span style="color:var(--pend)">⭐ quiere librar el ${x.quiere.map(corto).join(", ")}</span>`:""}${x.noQ?` · <span style="color:var(--tx3)">🏖️ prefiere librar ese día</span>`:""}${debeA(S.yo,x.p)>0?` · <span style="color:var(--mine)">🤝 te debe ${debeA(S.yo,x.p)}</span>`:debeA(S.yo,x.p)<0?` · <span style="color:var(--tx3)">le debes ${-debeA(S.yo,x.p)}</span>`:""}</div></div>›</button>`).join("");
       else h+=`<p class="small muted">Nadie te puede cubrir ese día con un cambio normal (por descanso o porque ya tienen servicio).</p>`;
+      {const W=cand.filter(x=>telDe(x.p)).slice(0,4);if(W.length){const txt=p=>`¡Hola ${p}! ¿Me podrías hacer la ${tLow(myT)} del ${largo(k)}? ${debeA(S.yo,p)>0?"Así quedamos en paz con el favor 😉":"Te la devuelvo cuando te venga bien."} Si te va bien, te lo pido en Sin Novedad.\n\n${APP_URL}`;
+        h+=`<div class="sec">📲 Pregúntale antes por WhatsApp</div><div class="chips">${W.map(x=>`<a class="chip" style="text-decoration:none;color:inherit" href="https://wa.me/${telDe(x.p)}?text=${encodeURIComponent(txt(x.p))}" target="_blank" rel="noopener">${av(x.p)}${esc(x.p)} 💬</a>`).join("")}</div>`}}
       h+=`<div class="sec">🔁 Cambio a tres</div><button class="opt" data-a="trimanual" data-v="${k}" style="border-color:var(--swap)"><span style="font-size:22px">🤝</span><div class="grow"><b>Ya lo tengo hablado</b><div class="sub">Eliges tú a los dos compañeros y los días</div></div>›</button><button class="opt" data-a="tri" data-v="${k}" style="border-color:var(--swap)"><span style="font-size:22px">🔎</span><div class="grow"><b>No sé con quién: búscame opciones</b><div class="sub">La app te propone combinaciones para que preguntes</div></div>›</button>`;
       h+=`<p class="muted small" style="margin-top:14px">O elige a cualquiera: <span class="small">(no salen los que ya tienen servicio ese día)</span></p><div class="chips">${ok.map(p=>`<button class="chip" data-a="cm-otro" data-v="${k}" data-p="${esc(p)}">${av(p)}${esc(p)}</button>`).join("")}${no.map(p=>`<button class="chip" disabled>${av(p)}${esc(p)}</button>`).join("")}</div>`;
       return h;
@@ -3691,13 +3752,13 @@ document.addEventListener("click",async e=>{
     case "logout":await AUTH.salir();break;
     case "instalar":if(window.__bip){window.__bip.prompt();window.__bip=null;render()}break;
     case "solicitar":{const n=($("snombre").value||"").trim().replace(/\s+/g," ");if(n.length<5){toast("Escribe tu nombre y apellidos");break}
-      try{await S.db.doc("solicitudes/"+S.uid).set({nombreLibre:n.toUpperCase(),empleo:$("sempleo").value,email:S.email||"",fecha:new Date().toISOString()});toast("Solicitud enviada")}catch(er){toast(er&&er.code==="permission"?"El registro está cerrado":"No se pudo enviar")}break}
+      try{await S.db.doc("solicitudes/"+S.uid).set({nombreLibre:n.toUpperCase(),empleo:$("sempleo").value,email:S.email||"",fecha:new Date().toISOString(),...(lsGet("cv_soy")?{soy:String(lsGet("cv_soy")).slice(0,60)}:{})});toast("Solicitud enviada")}catch(er){toast(er&&er.code==="permission"?"El registro está cerrado":"No se pudo enviar")}break}
     case "adminyo":if(await w(()=>S.db.doc("aprobados/"+S.uid).set({nombre:v,email:S.email,fecha:new Date().toISOString()}),"Hola, "+v))logAdmin("Entró como administrador");break;
     case "cerrar":{const nc=!S.cerrado;if(await w(()=>S.db.doc("app/ajustes").set({cerrado:nc},{merge:true}),nc?"Registro cerrado 🔒":"Registro abierto"))logAdmin(nc?"Cerró el registro":"Abrió el registro");break}
     case "desv":openSheet(()=>`<h3 style="text-transform:none">¿Quitar el acceso a ${esc(S.aprob[v]?.nombre)}?</h3><p class="small muted">${esc(S.aprob[v]?.email||"")} dejará de ver la app. Tendría que volver a pedir acceso.</p><div class="btns"><button class="btn no" data-a="desv2" data-v="${esc(v)}">Quitar acceso</button><button class="btn" data-a="close">Cancelar</button></div>`);break;
     case "desv2":{const nm=S.aprob[v]?.nombre,em=S.aprob[v]?.email;if(await w(async()=>{await S.db.doc("aprobados/"+v).delete();await S.db.doc("solicitudes/"+v).delete().catch(()=>{})},"Acceso quitado")){closeSheet();logAdmin(`Quitó el acceso de ${nm} (${em})`)}break}
     case "aprob":{const r=S.solic[v];if(!r)break;const usados=new Set(Object.values(S.aprob).map(a=>a.nombre));
-      openSheet(()=>`<h3 style="text-transform:none">Aprobar a ${esc(r.nombreLibre)}</h3><p class="small muted">${esc(r.email||"")} · ${esc(r.empleo)}. ¿Quién es en el cuadrante?</p><div class="chips">${S.miembros.map(p=>`<button class="chip" ${usados.has(p)?"disabled":""} data-a="aprob2" data-v="${esc(v)}" data-p="${esc(p)}">${av(p)}${esc(p)}</button>`).join("")}</div><p class="small muted" style="margin-top:10px">Si no está en la lista, añádelo antes en "Compañeros".</p><button class="opt" data-a="aprobobs" data-v="${esc(v)}" style="margin-top:8px"><span style="font-size:22px">👁️</span><div class="grow">Solo consulta<div class="sub">No hace servicios ni sale en el cuadrante: solo puede verlo (p. ej. el Cabo Mayor)</div></div>›</button>`);break}
+      openSheet(()=>`<h3 style="text-transform:none">Aprobar a ${esc(r.nombreLibre)}</h3><p class="small muted">${esc(r.email||"")} · ${esc(r.empleo)}. ¿Quién es en el cuadrante?</p>${r.soy&&S.miembros.includes(r.soy)&&!usados.has(r.soy)?`<button class="opt" data-a="aprob2" data-v="${esc(v)}" data-p="${esc(r.soy)}" style="border-color:var(--mine)">${av(r.soy,30)}<div class="grow"><b>Es ${esc(r.soy)}</b><div class="sub">📨 Entró con tu invitación · aprobar con un toque</div></div>›</button><p class="small muted" style="margin:8px 0 4px">O elige a otro:</p>`:""}<div class="chips">${S.miembros.map(p=>`<button class="chip" ${usados.has(p)?"disabled":""} data-a="aprob2" data-v="${esc(v)}" data-p="${esc(p)}">${av(p)}${esc(p)}</button>`).join("")}</div><p class="small muted" style="margin-top:10px">Si no está en la lista, añádelo antes en "Compañeros".</p><button class="opt" data-a="aprobobs" data-v="${esc(v)}" style="margin-top:8px"><span style="font-size:22px">👁️</span><div class="grow">Solo consulta<div class="sub">No hace servicios ni sale en el cuadrante: solo puede verlo (p. ej. el Cabo Mayor)</div></div>›</button>`);break}
     case "aprobobs":{if(!S.isOwner)break;const r=S.solic[v];const n=(r&&r.nombreLibre||"Consulta").trim();if(await w(()=>S.db.doc("aprobados/"+v).set({nombre:n,email:r?.email||"",fecha:new Date().toISOString(),consulta:true}),n+" aprobado (solo consulta) ✔")){closeSheet();logAdmin(`Dio acceso de solo consulta a ${n}`)}break}
     case "obs":{if(!S.isOwner)break;const r=S.aprob[v];if(!r)break;if(await w(()=>S.db.doc("aprobados/"+v).set({...r,consulta:!r.consulta}),r.consulta?r.nombre+" ya puede hacer cambios":r.nombre+" ahora es solo consulta 👁️"))logAdmin(`${r.consulta?"Quitó":"Puso"} solo consulta a ${r.nombre}`);break}
     case "aprob2":{const r=S.solic[v];if(await w(()=>S.db.doc("aprobados/"+v).set({nombre:p,email:r?.email||"",fecha:new Date().toISOString()}),p+" aprobado ✔")){closeSheet();logAdmin(`Dio acceso a ${p} (${r?.email||"?"})`)}break}
@@ -3712,7 +3773,12 @@ document.addEventListener("click",async e=>{
         if(!PUSH.activo){await PUSH.activar(S.yo);render()}
         ($("pruebares")||out).innerHTML="✔ Este móvil está apuntado a los avisos. Para la prueba real: en <b>GitHub</b> → tu repositorio → <b>Actions</b> → <b>Aviso de la víspera</b> → <b>Run workflow</b>.";}
       catch(er){($("pruebares")||out).textContent="⚠️ "+(er.message||er)}break}
-    case "push":try{await PUSH.activar(S.yo);toast("Avisos activados 🔔");render()}catch(er){toast(er&&er.message||"No se pudieron activar los avisos")}break;
+    case "pushprobar":probarAvisoLocal();break;
+    case "invitar":if(S.isOwner)openSheet(sheetInvitar(v));break;
+    case "resumenmes":if(S.isOwner){S.resMes=null;openSheet(sheetResumenMes())}break;
+    case "resmes":{const cur=S.resMes||key(new Date(new Date().getFullYear(),new Date().getMonth()-1,1)).slice(0,7),[y,m]=cur.split("-").map(Number);S.resMes=key(new Date(y,m-1+Number(v),1)).slice(0,7);refreshSheet();break}
+    case "invcopiar":{const p=v,txt=`¡Hola ${p}! Te invito a Sin Novedad, la app de la guardia del EVA 4.\n\nAbre este enlace en el móvil, entra con tu cuenta de Google y envía la solicitud (ya sale tu nombre):\n${linkInv(p)}`;try{await navigator.clipboard.writeText(txt);toast("Mensaje copiado ✔")}catch(_){toast("No se pudo copiar")}break}
+    case "push":try{await PUSH.activar(S.yo);lsSet("cv_pushauto_"+S.uid,String(Date.now()));toast("Avisos activados 🔔");render()}catch(er){toast(er&&er.message||"No se pudieron activar los avisos")}break;
     case "day":openSheet(sheetDay(v));break;
     case "busca":await toggleBusca(v);break;
     case "cambiarmio":S.pickMes=null;openSheet(sheetCambiarMio(v));break;
@@ -3980,6 +4046,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 
 /* ---------- boot ---------- */
 (async function(){
+  {const q=new URLSearchParams(location.search);if(q.get("soy")){lsSet("cv_soy",q.get("soy"));lsSet("cv_soyn",q.get("n")||"");lsSet("cv_soye",q.get("e")||"");history.replaceState(null,"",location.pathname)}}
   const d=new Date();S.mes=new Date(d.getFullYear(),d.getMonth(),1);
   try{S.grp=JSON.parse(lsGet("cv_grp")||"{}")||{}}catch(e){S.grp={}}
   S.vista=lsGet("cv_vista2")||"tabla";if(S.vista==="lista")S.vista="tabla";S.irHoy=false;S.cw=Number(lsGet("cv_cw2"))||(innerWidth<600?26:30);
@@ -3988,6 +4055,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   const u=await AUTH.ready;
   if(!u){S.login=true;if(AUTH.redirectError)S.loginErr=errAuth(AUTH.redirectError);render();return}
   S.uid=u.uid;S.email=u.email||"";S.isOwner=AUTH.isAdmin;
+  const offOk=cargarOff(u.uid);if(offOk)render();/* abre al momento con lo último guardado; luego se actualiza solo */
   const db=await claude.use("db");
   if(!db){S.login=true;render();return}
   S.db=db;
@@ -4007,13 +4075,13 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   function startData(){
     started=true;if(!lsGet("cv_guia2"))setTimeout(()=>{if(!lsGet("cv_guia2")&&S.yo&&!S.obs){lsSet("cv_guia2","1");S.guiaI=0;openSheet(sheetGuia())}},1800);timer=setTimeout(()=>{S.stale=true;for(const k in S.loaded)S.loaded[k]=true;render()},12000);
     let firstG=true;
-    db.collection("guardias").onSnapshot(q=>{const g={};q.docs.forEach(x=>{if(/^\d{4}-\d\d-\d\d$/.test(x.id)){const v=x.data();g[x.id]={s:v.s||{},cambiados:v.cambiados||[],busca:v.busca||[],f:v.f||{},rojo:v.rojo||[],...(v.nota?{nota:v.nota}:{})}}});S.guardias=g;
+    db.collection("guardias").onSnapshot(q=>{const g={};q.docs.forEach(x=>{if(/^\d{4}-\d\d-\d\d$/.test(x.id)){const v=x.data();g[x.id]={s:v.s||{},cambiados:v.cambiados||[],busca:v.busca||[],f:v.f||{},rojo:v.rojo||[],...(v.nota?{nota:v.nota}:{})}}});S.guardias=g;guardarOff();
       if(firstG&&!q.metadata.fromCache){firstG=false;const ks=Object.keys(g).sort();const cur=key(S.mes).slice(0,7);if(ks.length&&!ks.some(k=>k.startsWith(cur))&&ks[0]>key(S.mes)){S.mes=parse(ks[0].slice(0,8)+"01")}}
       done("g",q);render();refreshSheet()},fail("g"));
     subOficial();
     db.collection("comunicados").onSnapshot(q=>{S.comun=q.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));render()},()=>{});
     db.collection("libres").onSnapshot(q=>{const o={};q.docs.forEach(x=>{const v=x.data()||{};if(v.nombre)o[v.nombre]=(v.dias||[]).filter(d=>typeof d==="string")});S.libres=o;render();refreshSheet()},()=>{});
-    db.collection("cambios").onSnapshot(q=>{S.cambios=q.docs.map(x=>({...x.data(),id:x.id}));notificarResp();
+    db.collection("cambios").onSnapshot(q=>{S.cambios=q.docs.map(x=>({...x.data(),id:x.id}));notificarResp();guardarOff();
       if(S.isOwner)for(const c of S.cambios.filter(caducado))S.db.doc("cambios/"+c.id).update({estado:"caducado",resuelto:new Date().toISOString(),motivo:movsDe(c).some(m=>m.dia<hoy())?"pasado":movsDe(c).some(m=>tarde(m.dia))?"antelacion":"plazo"}).catch(()=>{});done("x",q);render();refreshSheet()},fail("x"));
     if(S.uid)db.doc("correomil/"+S.uid).get().then(x=>{S.correoMil=x.exists?(x.data().email||null):null}).catch(()=>{});
     if(S.uid)db.doc("firmas/"+S.uid).onSnapshot(x=>{const v=x.exists?x.data():null;S.miFirma=v&&v.png||null;if(S.tab==="aj")render()},()=>{});/* la barra de perfil espera a esto */
