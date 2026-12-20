@@ -13,9 +13,10 @@ service cloud.firestore {
     function aprobado() { return signedIn() && exists(/databases/$(database)/documents/aprobados/$(request.auth.uid)); }
     function dentro() { return isAdmin() || aprobado(); }
     function miNombre() { return get(/databases/$(database)/documents/aprobados/$(request.auth.uid)).data.nombre; }
-    // 📋 Partes: solo los compañeros del cuadrante (y el admin) los rellenan; el observador de solo consulta los ve
-    function compa() { return isAdmin() || (aprobado() && miNombre() in get(/databases/$(database)/documents/app/config).data.get("miembros", [])); }
-    function verPartes() { return compa() || (aprobado() && get(/databases/$(database)/documents/aprobados/$(request.auth.uid)).data.get("consulta", false) == true); }
+    // 📋 Partes: SOLO los compañeros del cuadrante y el admin (ni el observador ni nadie más)
+    function compa() { return isAdmin() || (aprobado() && miNombre() in get(/databases/$(database)/documents/app/config).data.get("miembros", [])
+      && get(/databases/$(database)/documents/aprobados/$(request.auth.uid)).data.get("consulta", false) != true); }
+    function verPartes() { return compa(); }
     function registroAbierto() {
       return !exists(/databases/$(database)/documents/app/ajustes)
         || get(/databases/$(database)/documents/app/ajustes).data.cerrado != true;
