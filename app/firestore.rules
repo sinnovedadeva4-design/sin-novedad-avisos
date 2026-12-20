@@ -85,8 +85,9 @@ service cloud.firestore {
     match /solicitudes/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
       allow create: if signedIn() && request.auth.uid == uid && registroAbierto()
-        && request.resource.data.keys().hasOnly(["nombreLibre", "empleo", "email", "fecha"])
-        && request.resource.data.nombreLibre is string && request.resource.data.nombreLibre.size() <= 80;
+        && request.resource.data.keys().hasOnly(["nombreLibre", "empleo", "email", "fecha", "soy"])
+        && request.resource.data.nombreLibre is string && request.resource.data.nombreLibre.size() <= 80
+        && (!("soy" in request.resource.data) || (request.resource.data.soy is string && request.resource.data.soy.size() <= 60));
       allow update: if false;
       allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
     }
