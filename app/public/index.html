@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-20e",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-20g",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2318,6 +2318,8 @@ function vehParse(t){const L=[];for(const raw of String(t||"").split(/\r?\n/)){c
 function vehCargar(){if(VEH.texto!==null||VEH._c)return;VEH._c=1;S.db.doc("vehiculos/lista").get().then(x=>{VEH.texto=x.exists?(x.data().texto||""):"";VEH.list=vehParse(VEH.texto);if(S.tab==="par")render()}).catch(()=>{VEH.texto="";VEH.list=[];if(S.tab==="par")render()})}
 function pvSub(k){if(PVsub[k])return;PVsub[k]=S.db.doc("partesveh/"+k).onSnapshot(x=>{PV[k]=x.exists?(x.data().filas||[]):[];if(S.tab==="par"&&S.parte==="veh"){const q=document.activeElement&&document.activeElement.id==="vbus";if(!q)render()}},()=>{PV[k]=[]})}
 const VH={cargado:false,filas:[]};
+/* ¿está de guardia (o imaginaria) ese día? → no sale en todo el día: salida **** */
+const vehDeGuardia=(k,nom)=>{const n=vNorm(nom);if(n.length<3)return false;try{return entries(k).some(([p])=>{const q=vNorm(p);return q===n||q.endsWith(n)||n.endsWith(q)})}catch(e){return false}};
 function vehHist(){if(VH.cargado)return;VH.cargado=true;const hoyK=camDiaActual(),ks=[];for(let i=1;i<=21;i++)ks.push(addDays(hoyK,-i));
   Promise.all(ks.map(k=>S.db.doc("partesveh/"+k).get().then(x=>x.exists?(x.data().filas||[]):[]).catch(()=>[]))).then(L=>{VH.filas=L.flat();if(S.tab==="par"&&S.parte==="veh")render()})}
 function vehHabituales(k){const dentro=new Set((PV[k]||[]).map(f=>vNorm(f.mat))),c={};VH.filas.forEach(f=>{const n=vNorm(f.mat);if(!dentro.has(n))c[n]=(c[n]||0)+1});
@@ -2340,7 +2342,7 @@ function vVehiculos(){vehCargar();const k=S.vehDia||camDiaActual();pvSub(k);cons
     const U=S._vehUndo;if(U&&U.k===k&&Date.now()-U.t<12000)h+=`<div class="vundo">✔ <b>${esc(U.txt)}</b><span class="grow"></span><button class="btn sm" data-a="vehundo">↩ Deshacer</button></div>`;
     const HB=vehHabituales(k);if(HB.length&&!q)h+=`<div class="sec" style="margin-top:14px">⚡ Habituales · un toque y dentro</div><div class="vhab">${HB.map(x=>`<button class="${x.of?"of":""}" data-a="vehadd" data-v="${esc(x.mat)}"><b>${esc(x.of?x.veh.split(" ").slice(0,2).join(" "):nomVis(x))}</b><span>${esc(x.mat)}</span></button>`).join("")}</div>`}
   if(!F)return h+SKEL("x");
-  h+=`<div class="sec" style="display:flex;justify-content:space-between"><span>Entradas · ${F.length}</span><span>${F.filter(f=>!f.hout).length?"":""}</span></div><div class="card" style="padding:2px 10px">${F.length?F.map((f,i)=>`<div class="vrow ${f.of?"of":""}" ${ed?`data-a="vehedit" data-v="${i}"`:""}><div class="h">${esc(f.hin||"****")}<small>entrada</small></div><div><b>${esc(f.mat)}</b> <span class="small muted">${esc(f.veh||"")}</span><div class="small">${esc([f.emp,f.nc||f.nom].filter(Boolean).join(" "))}${f.ocu&&f.ocu!=="*****"?` · <span class="muted">${esc(f.ocu)}</span>`:""}</div></div>${f.hout?`<div class="h">${esc(f.hout)}<small>salida</small></div>`:ed?`<button class="btn sm" data-a="vehsal" data-v="${i}">Salida</button>`:"<span></span>"}</div>`).join(""):`<div class="small muted" style="padding:12px 4px">Aún no hay entradas este día.</div>`}</div>`;
+  h+=`<div class="sec" style="display:flex;justify-content:space-between"><span>Entradas · ${F.length}</span><span>${F.filter(f=>!f.hout).length?"":""}</span></div><div class="card" style="padding:2px 10px">${F.length?F.map((f,i)=>`<div class="vrow ${f.of?"of":""}" ${ed?`data-a="vehedit" data-v="${i}"`:""}><div class="h">${esc(f.hin||"****")}<small>entrada</small></div><div><b>${esc(f.mat)}</b> <span class="small muted">${esc(f.veh||"")}</span><div class="small">${esc([f.emp,f.nc||f.nom].filter(Boolean).join(" "))}${f.ocu&&f.ocu!=="*****"?` · <span class="muted">${esc(f.ocu)}</span>`:""}</div></div>${f.hout==="****"?`<div class="h">****<small>de guardia</small></div>`:f.hout?`<div class="h">${esc(f.hout)}<small>salida</small></div>`:ed?`<button class="btn sm" data-a="vehsal" data-v="${i}">Salida</button>`:"<span></span>"}</div>`).join(""):`<div class="small muted" style="padding:12px 4px">Aún no hay entradas este día.</div>`}</div>`;
   h+=`<button class="btn pri" data-a="vehpdf" data-v="${k}" style="width:100%;justify-content:center;margin-top:12px">📄 Ver / compartir el parte (PDF)</button>`;
   if(ed)h+=`<button class="btn" data-a="vehmail" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px" ${S.invEnvio?"":"disabled"}>📧 Enviar al correo de la guardia</button>${S.invEnvio?"":`<div class="small muted" style="text-align:center;margin-top:4px">El envío por correo se activará cuando el administrador configure el correo oficial.</div>`}`;
   if(S.isOwner)h+=`<button class="btn sm" data-a="vehlista" style="width:100%;justify-content:center;margin-top:10px">✏️ Lista de vehículos autorizados (${VEH.list.length})</button>`;
@@ -2364,8 +2366,9 @@ function sheetVehFila(k,i,pre){return ()=>{const F=PV[k]||[],f=i>=0?F[i]:pre||{}
   <datalist id="vfpers">${per.map(x=>`<option value="${esc(x.corto)}">${esc(empAbr(x.emp))} ${esc(x.nombre)}</option>`).join("")}</datalist>
   <div class="card" style="padding:8px 10px;margin:8px 0 0"><div class="small muted">Toca un nombre para ponerlo de <b>conductor</b>, o <b>＋</b> para añadirlo de <b>ocupante</b>:</div><input id="vfbus" placeholder="🔍 Buscar a cualquiera (Muñoz, Espejo, Ramos…)" autocomplete="off" style="width:100%;margin-top:6px"><div class="vpick" id="vfpick">${vehPickHtml("")}</div></div>
   <div class="field" style="margin-top:8px"><input id="vfocu" placeholder="Ocupantes (opcional)" value="${esc(f.ocu&&f.ocu!=="*****"?f.ocu:"")}" style="text-transform:uppercase"></div>
-  <div class="field" style="margin-top:8px;align-items:center;gap:8px"><span class="small muted">Entrada</span><input id="vfin" type="time" value="${esc(/^\d\d:\d\d$/.test(f.hin||"")?f.hin:i>=0?"":hhmm())}" style="max-width:120px"><span class="small muted">Salida</span><input id="vfout" type="time" value="${esc(/^\d\d:\d\d$/.test(f.hout||"")?f.hout:"")}" style="max-width:120px"></div>
-  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vfof" ${f.of?"checked":""}> Vehículo oficial (sale en amarillo)</label>
+  <div class="field" style="margin-top:8px;align-items:center;gap:8px"><span class="small muted">Entrada</span><input id="vfin" type="time" value="${esc(/^\d\d:\d\d$/.test(f.hin||"")?f.hin:i>=0?"":hhmm())}" style="max-width:120px"><span class="small muted">Salida</span><input id="vfout" type="time" value="${esc(/^\d\d:\d\d$/.test(f.hout||"")?f.hout:"")}" ${f.hout==="****"||(i<0&&!f.hout&&vehDeGuardia(k,f.nom))?"disabled":""} style="max-width:120px"></div>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="vfgu" ${f.hout==="****"||(i<0&&!f.hout&&vehDeGuardia(k,f.nom))?"checked":""} onchange="var o=document.getElementById('vfout');if(o){o.disabled=this.checked;if(this.checked)o.value=''}"> 🛡️ Está de guardia · no sale en todo el día (salida ****)</label>
+  <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="vfof" ${f.of?"checked":""}> Vehículo oficial (sale en amarillo)</label>
   <div class="btns"><button class="btn pri" data-a="vehfsave" data-v="${i}" data-p="${k}">Guardar</button>${i>=0?`<button class="btn no" data-a="vehfdel" data-v="${i}" data-p="${k}">Borrar</button>`:""}<button class="btn" data-a="close">Cancelar</button></div>`}}
 function sheetVehLista(){return `<h3 style="text-transform:none">✏️ Vehículos autorizados</h3><p class="small muted">Una línea por vehículo:<br><code>EMPLEO | NOMBRE Y APELLIDOS | VEHÍCULO | MATRÍCULA</code><br>Opcional, al final: <code>| APELLIDO</code> para elegir el que sale en el parte.<br>Vehículos oficiales: <code>OFICIAL | | MERCEDES VITO AZUL | 8116-GKM</code></p><textarea id="vehtxt" style="width:100%;min-height:340px;font:12px/1.45 ui-monospace,monospace;background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px">${esc(VEH.texto||"")}</textarea><div class="btns"><button class="btn pri" data-a="vehlistasave">Guardar</button><button class="btn" data-a="close">Cancelar</button></div>`}
 
@@ -2386,13 +2389,22 @@ function vfHoras(resto){const L=[],rx=/(\*{2,}|[x×+#]{3,})|(?:^|[^0-9])([01]?\d
   while((m=rx.exec(resto)))L.push(m[1]?"*":m[2].padStart(2,"0")+":"+m[3]);
   let o,i,s;if(L.length>=3)[o,i,s]=L.slice(-3);else if(L.length===2){if(L[0]==="*")[o,i]=L;else[i,s]=L}else i=L[0];
   const h=t=>t&&t!=="*"?t:"";return {hin:h(i),hout:h(s)}}
+/* columnas HORA ENTRADA / HORA SALIDA por su posición en la foto (más fiable que el orden) */
+function vfCols(words){let e=0,s=0;for(const w of words||[]){const t=vNorm(w.text),x=(w.bbox.x0+w.bbox.x1)/2;if(!e&&t.includes("ENTRADA"))e=x;if(!s&&t.includes("SALIDA"))s=x}return e&&s?{e,s}:null}
+function vfHorasCols(ws,cols){let hin="",hout="";for(const w of ws||[]){const m=/([01]?\d|2[0-3])\s*[:.,;]\s*([0-5]\d)/.exec(w.text);if(!m)continue;const t=m[1].padStart(2,"0")+":"+m[2],x=(w.bbox.x0+w.bbox.x1)/2;
+  if(Math.abs(x-cols.e)<=Math.abs(x-cols.s)){if(!hin)hin=t}else if(!hout)hout=t}return {hin,hout}}
 function vfPos(linea){const m=/[0-9OIlSBZ]{4}\s*-?\s*[A-Z0-9]{3}(?![A-Z0-9])/i.exec(String(linea).toUpperCase());return m?m.index+m[0].length:0}
-function vfParse(texto,k){const dentro=new Map((PV[k]||[]).map((f,i)=>[vNorm(f.mat),i])),per=vehPersonas(),vistos=new Set(),R=[];
-  for(const linea of String(texto).split(/\n/)){const ms=vfMats(linea);if(!ms.length)continue;const mk=ms[0];const pos=vfPos(linea);if(vistos.has(mk))continue;vistos.add(mk);
-    const x=VEH.list.find(y=>y.k===mk),hs=vfHoras(linea.slice(pos)),n=vNorm(linea);
+function vfParse(texto,k,lineas,cols){const dentro=new Map((PV[k]||[]).map((f,i)=>[vNorm(f.mat),i])),per=vehPersonas(),vistos=new Set(),R=[];
+  const can=t=>vNorm(t).replace(/O/g,"0").replace(/[IL]/g,"1").replace(/S/g,"5").replace(/B/g,"8").replace(/Z/g,"2");
+  const items=lineas&&lineas.length?lineas.map(l=>({t:l.text||"",ws:l.words||[]})):String(texto).split(/\n/).map(t=>({t}));
+  for(const it of items){const linea=it.t;let ms=vfMats(linea);
+    if(!ms.length){const cl=can(linea),kx=VEH.list.find(y=>y.k.length>=6&&cl.includes(can(y.k)));if(kx)ms=[kx.k]}
+    if(!ms.length)continue;const mk=ms[0];const pos=vfPos(linea);if(vistos.has(mk))continue;vistos.add(mk);
+    const x=VEH.list.find(y=>y.k===mk),hs=cols&&it.ws?vfHorasCols(it.ws,cols):vfHoras(linea.slice(pos)),n=vNorm(linea);
     let f={mat:x?x.mat:mk.slice(0,4)+" "+mk.slice(4),veh:x?x.veh:"",emp:"",nom:"",nc:"",ocu:"*****",hin:hs.hin||"****",hout:hs.hout,of:!!(x&&x.of)};
     if(x&&!x.of){f.emp=empAbr(x.emp);f.nom=x.corto;f.nc=x.nombre}
     else{const pz=per.filter(y=>y.corto.length>=4&&n.includes(vNorm(y.corto)));if(pz.length===1){f.emp=empAbr(pz[0].emp);f.nom=pz[0].corto;f.nc=pz[0].nombre}}
+    if(!f.hout&&f.nom&&vehDeGuardia(k,f.nom))f.hout="****";
     const ya=dentro.has(mk)?dentro.get(mk):-1;
     R.push({f,ok:!x?false:true,ya,conocida:!!x,usar:ya<0||(!!f.hout&&!(PV[k][ya]||{}).hout)})}
   return R}
@@ -2402,7 +2414,8 @@ function sheetVehFoto(){const V=S._vf;if(!V)return "";
   return `<h3 style="text-transform:none">📷 Esto he leído</h3><p class="small muted">Revisa y desmarca lo que esté mal. Las horas se pueden corregir. Lo que ya estaba en la app no se duplica: solo se le pone la salida si falta.</p>
   ${R.length?R.map((r,i)=>`<div class="card" style="padding:8px 10px;margin:6px 0;${r.conocida?"":"border-color:#c98a1a"}"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="vfchk" data-i="${i}" ${r.usar?"checked":""}><b>${esc(r.f.mat)}</b><span class="small muted">${esc(r.f.veh||(r.conocida?"":"⚠️ no está en la lista"))}</span></label>
     <div class="small" style="margin:4px 0 6px 26px">${esc([r.f.emp,r.f.nc||r.f.nom].filter(Boolean).join(" ")||(r.f.of?"🟨 Oficial · conductor sin leer (edítalo luego)":"Conductor sin leer (edítalo luego)"))}${r.ya>=0?` · <span class="muted">ya estaba en la app</span>`:""}</div>
-    <div class="field" style="margin-left:26px;align-items:center;gap:6px"><span class="small muted">Entrada</span><input class="vfin" data-i="${i}" type="time" value="${esc(/^\d\d:\d\d$/.test(r.f.hin)?r.f.hin:"")}" style="max-width:110px"><span class="small muted">Salida</span><input class="vfout" data-i="${i}" type="time" value="${esc(r.f.hout||"")}" style="max-width:110px"></div></div>`).join(""):`<p class="small" style="padding:10px 0">No he encontrado ninguna matrícula. Prueba con la foto más recta, más cerca y sin reflejos.</p>`}
+    <div class="field" style="margin-left:26px;align-items:center;gap:6px"><span class="small muted">Entrada</span><input class="vfin" data-i="${i}" type="time" value="${esc(/^\d\d:\d\d$/.test(r.f.hin)?r.f.hin:"")}" style="max-width:110px">${r.f.hout==="****"?`<span class="small">🛡️ de guardia (****)</span><input class="vfout" data-i="${i}" type="hidden" value="****">`:`<span class="small muted">Salida</span><input class="vfout" data-i="${i}" type="time" value="${esc(r.f.hout||"")}" style="max-width:110px">`}</div></div>`).join(""):`<p class="small" style="padding:10px 0">No he encontrado ninguna matrícula. Prueba con la foto más recta, más cerca y sin reflejos.</p>`}
+  <details style="margin-top:8px"><summary class="small muted" style="cursor:pointer">🔍 Ver el texto tal cual lo ha leído</summary><pre style="white-space:pre-wrap;font:11px/1.4 ui-monospace,monospace;background:var(--s2);padding:8px;border-radius:8px;max-height:220px;overflow:auto">${esc((V.texto||"(nada)").slice(0,3000))}</pre></details>
   <div class="btns">${R.length?`<button class="btn pri" data-a="vehfotook">Añadir las marcadas</button>`:""}<button class="btn" data-a="vehfoto">📷 Otra foto</button><button class="btn" data-a="close">Cancelar</button></div>`}
 function vehFoto(){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.setAttribute("capture","environment");
   inp.onchange=async()=>{const file=inp.files&&inp.files[0];if(!file)return;const k=S.vehDia||camDiaActual();
@@ -2410,7 +2423,7 @@ function vehFoto(){const inp=document.createElement("input");inp.type="file";inp
     const set=t=>{if(S._vf){S._vf.estado=t;if(typeof refreshSheet==="function")refreshSheet()}};
     try{const T=await cargarTess();set("Mejorando la foto…");const c=await fotoPrep(file);set("Leyendo matrículas y horas…");
       const r=await T.recognize(c,"eng",{logger:m=>{if(m&&m.status==="recognizing text")set(`Leyendo… ${Math.round((m.progress||0)*100)}%`)}});
-      if(!S._vf)return;S._vf.filas=vfParse(r.data.text||"",k);S._vf.estado="";if(typeof refreshSheet==="function")refreshSheet()}
+      if(!S._vf)return;S._vf.texto=r.data.text||"";const D=r.data||{};S._vf.filas=vfParse(S._vf.texto,k,D.lines,vfCols(D.words));S._vf.estado="";if(typeof refreshSheet==="function")refreshSheet()}
     catch(e){S._vf=null;closeSheet();toast("❌ "+((e&&e.message)||"No se pudo leer la foto"))}};
   inp.style.display="none";document.body.appendChild(inp);inp.addEventListener("change",()=>setTimeout(()=>inp.remove(),1000));inp.click()}
 async function vehPDF(k){
@@ -3820,7 +3833,7 @@ document.addEventListener("click",async e=>{
     case "vehdia":S.vehDia=v;S.vehQ="";render();break;
     case "vehadd":{const k=S.vehDia||camDiaActual(),x=VEH.list.find(y=>y.mat===v);if(!x)break;S.vehQ="";
       if(x.of){openSheet(sheetVehFila(k,-1,{mat:x.mat,veh:x.veh,of:true}));break}
-      const F=(PV[k]||[]).slice();F.push({veh:x.veh,mat:x.mat,emp:empAbr(x.emp),nom:x.corto,nc:x.nombre,ocu:"*****",hin:hhmm(),hout:"",of:false});S._vehUndo={k,i:F.length-1,mat:x.mat,t:Date.now(),txt:`${empAbr(x.emp)} ${x.corto} · ${hhmm()}`};pvGuardar(k,F,`✔ ${x.mat} · ${empAbr(x.emp)} ${x.corto} · ${hhmm()}`);setTimeout(()=>{if(S._vehUndo&&Date.now()-S._vehUndo.t>=12000){S._vehUndo=null;if(S.tab==="par")render()}},12100);break}
+      const gu=vehDeGuardia(k,x.corto),F=(PV[k]||[]).slice();F.push({veh:x.veh,mat:x.mat,emp:empAbr(x.emp),nom:x.corto,nc:x.nombre,ocu:"*****",hin:hhmm(),hout:gu?"****":"",of:false});S._vehUndo={k,i:F.length-1,mat:x.mat,t:Date.now(),txt:`${empAbr(x.emp)} ${x.corto} · ${hhmm()}${gu?" · de guardia":""}`};pvGuardar(k,F,`✔ ${x.mat} · ${empAbr(x.emp)} ${x.corto} · ${hhmm()}${gu?" · 🛡️ de guardia":""}`);setTimeout(()=>{if(S._vehUndo&&Date.now()-S._vehUndo.t>=12000){S._vehUndo=null;if(S.tab==="par")render()}},12100);break}
     case "vehaddof":{const k=S.vehDia||camDiaActual(),x=VEH.list.find(y=>y.mat===v);if(!x)break;const [em,no,nc]=String(p||"").split("|");S.vehQ="";
       openSheet(sheetVehFila(k,-1,{mat:x.mat,veh:x.veh,of:true,emp:em||"",nom:no||"",nc:nc||""}));break}
     case "vehundo":{const U=S._vehUndo;if(!U)break;const F=(PV[U.k]||[]).slice();if(F[U.i]&&F[U.i].mat===U.mat){F.splice(U.i,1);S._vehUndo=null;pvGuardar(U.k,F,"Deshecho ↩")}break}
@@ -3830,7 +3843,7 @@ document.addEventListener("click",async e=>{
     case "vehedit":openSheet(sheetVehFila(S.vehDia||camDiaActual(),Number(v)));break;
     case "vehsal":{const k=S.vehDia||camDiaActual(),F=(PV[k]||[]).slice();if(!F[+v])break;F[+v]={...F[+v],hout:hhmm()};pvGuardar(k,F,`Salida ${F[+v].mat} · ${hhmm()}`);break}
     case "vehfsave":{const k=p,i=Number(v),F=(PV[k]||[]).slice(),g=id=>String(($(id)||{}).value||"").trim();
-      const f={mat:g("vfmat").toUpperCase(),veh:g("vfveh").toUpperCase(),emp:g("vfemp").toUpperCase(),nom:g("vfnom").toUpperCase(),ocu:g("vfocu").toUpperCase()||"*****",hin:g("vfin")||"****",hout:g("vfout"),of:!!($("vfof")||{}).checked};
+      const f={mat:g("vfmat").toUpperCase(),veh:g("vfveh").toUpperCase(),emp:g("vfemp").toUpperCase(),nom:g("vfnom").toUpperCase(),ocu:g("vfocu").toUpperCase()||"*****",hin:g("vfin")||"****",hout:($("vfgu")||{}).checked?"****":g("vfout"),of:!!($("vfof")||{}).checked};
       if(!f.mat){toast("Pon la matrícula");break}
       {const nc=g("vfnc"),xs=vehPersonas().filter(y=>y.corto===f.nom);if(nc)f.nc=nc;else if(xs.length===1){if(!f.emp)f.emp=empAbr(xs[0].emp);f.nc=xs[0].nombre}}
       if(i>=0)F[i]=f;else F.push(f);closeSheet();pvGuardar(k,F,"Guardado ✔");break}
