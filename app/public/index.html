@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-20c",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-20d",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2437,16 +2437,16 @@ async function ppGuardar(k,filas,txt){if(await w(()=>S.db.doc("personalint/"+k).
 let _ppAyer={};
 function ppAyer(k){const a=addDays(k,-1);if(_ppAyer[a]!==undefined)return _ppAyer[a];_ppAyer[a]=null;S.db.doc("personalint/"+a).get().then(x=>{_ppAyer[a]=x.exists?(x.data().filas||[]).filter(f=>!f.sal||f.sal==="*****"):[];if(S.tab==="par")render()}).catch(()=>{_ppAyer[a]=[]});return null}
 function vPersonal(){habCargar();const k=S.perDia||camDiaActual();ppSub(k);const F=PP[k],q=S.perQ||"",ed=!S.obs;
+  const guia=S.isOwner?`<button class="btn${HAB.list.length?" sm":" pri"}" data-a="perlista" style="width:100%;justify-content:center;margin-top:10px">✏️ Guía de habitaciones (${HAB.list.length})</button>${HAB.texto!==null&&!HAB.list.length?`<div class="small" style="text-align:center;margin-top:4px;color:var(--pend)">Carga la guía para que al poner el apellido salga la habitación</div>`:""}`:"";
   let h=`<div class="mnav"><h2>🛏️ Personal dentro</h2><button class="btn sm" data-a="parte" data-v="">‹ Partes</button></div>`;
   h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="perdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${k===camDiaActual()?"Guardia de hoy":"Guardia"} · parte del ${parse(addDays(k,1)).getDate()} de ${MESES[parse(addDays(k,1)).getMonth()].toLowerCase()}</div></div><button class="ib" data-a="perdia" data-v="${addDays(k,1)}">›</button></div>`;
-  if(F===undefined)return h+SKEL("x");
-  if(F===null){const A=ppAyer(k);h+=`<div class="card" style="text-align:center"><div style="font-size:30px">🛏️</div><b>Parte nuevo para esta guardia</b><div class="small muted" style="margin:4px 0 10px">Lo normal es empezar con los que ya estaban dentro y cambiar solo lo que se mueva.</div>${A===null?`<div class="small muted">Mirando la guardia anterior…</div>`:ed?`<button class="btn pri" data-a="perayer" data-v="${k}" style="width:100%;justify-content:center">↻ Empezar con los ${A.length} de ayer</button><button class="btn sm" data-a="pervacio" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px">Empezar vacío</button>`:""}</div>`;return h}
+  if(F===undefined)return h+SKEL("x")+guia;
+  if(F===null){const A=ppAyer(k);h+=`<div class="card" style="text-align:center"><div style="font-size:30px">🛏️</div><b>Parte nuevo para esta guardia</b><div class="small muted" style="margin:4px 0 10px">Lo normal es empezar con los que ya estaban dentro y cambiar solo lo que se mueva.</div>${A===null?`<div class="small muted">Mirando la guardia anterior…</div>`:ed?`<button class="btn pri" data-a="perayer" data-v="${k}" style="width:100%;justify-content:center">↻ Empezar con los ${A.length} de ayer</button><button class="btn sm" data-a="pervacio" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px">Empezar vacío</button>`:""}</div>`;return h+guia}
   if(ed)h+=`<input id="pbus" class="vbus" placeholder="Apellido…" autocomplete="off" value="${esc(q)}"><div id="psugs">${perSugs(q,k)}</div>`;
   h+=`<div class="sec">Dentro · ${F.filter(f=>!f.sal||f.sal==="*****").length}</div><div class="card" style="padding:2px 10px">${F.length?F.map((f,i)=>{const fuera=f.sal&&f.sal!=="*****";return `<div class="vrow" ${ed?`data-a="peredit" data-v="${i}"`:""} style="${fuera?"opacity:.55":""}"><div class="h">${esc(f.hab||"—")}<small>hab.</small></div><div><b>${esc([f.emp,f.nc||f.nom].filter(Boolean).join(" "))}</b><div class="small muted">Entrada ${esc(f.ent||"—")}${fuera?` · Salida ${esc(f.sal)}`:""}</div></div>${!fuera&&ed?`<button class="btn sm" data-a="persal" data-v="${i}">Salida</button>`:"<span></span>"}</div>`}).join(""):`<div class="small muted" style="padding:12px 4px">Nadie dentro.</div>`}</div>`;
   h+=`<button class="btn pri" data-a="perpdf" data-v="${k}" style="width:100%;justify-content:center;margin-top:12px">📄 Ver / compartir el parte (PDF)</button>`;
   if(ed)h+=`<button class="btn" data-a="permail" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px" ${S.invEnvio?"":"disabled"}>📧 Enviar al correo de la guardia</button>`;
-  if(S.isOwner)h+=`<button class="btn sm" data-a="perlista" style="width:100%;justify-content:center;margin-top:10px">✏️ Guía de habitaciones (${HAB.list.length})</button>`;
-  return h}
+  return h+guia}
 function perSugs(q,k){const n=vNorm(q);if(n.length<2)return `<div class="small muted" style="text-align:center;margin-top:6px">Escribe el apellido</div>`;
   const dentro=new Set((PP[k]||[]).filter(f=>!f.sal||f.sal==="*****").map(f=>vNorm(f.nc||f.nom)));
   const M=HAB.list.filter(x=>vNorm(x.nombre).includes(n)||vNorm(x.corto).includes(n)).slice(0,8);
