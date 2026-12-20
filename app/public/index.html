@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-20a",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-20b",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2624,7 +2624,7 @@ function cambiosMes(){
 }
 /* ---- "Para el oficial": one line per roster cell that changed ---- */
 const verOficial=()=>S.isOwner||S.obs;
-function verPartes(){return S.isOwner||S.consulta||!!(S.yo&&S.miembros.includes(S.yo))}/* 📋 Partes: solo compañeros, el observador y el admin */
+function verPartes(){return S.isOwner||(!S.consulta&&!!(S.yo&&S.miembros.includes(S.yo)))}/* 📋 Partes: solo compañeros del cuadrante y el admin (el observador no) *//* 📋 Partes: solo compañeros, el observador y el admin */
 function lineasOficial(sinMarcas){
   const L=[];
   for(const c of S.cambios.filter(c=>c.estado==="aceptado")){
