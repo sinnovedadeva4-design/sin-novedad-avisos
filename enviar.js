@@ -340,7 +340,7 @@ async function pdfInventario(dia, texto) {
   cen(`Guardia de Seguridad del ${fecha}   (fecha de la firma)`, R, 9, 297.6, y);
   y -= 13; pg.drawText("SALIENTES   ENTREGUÉ :", { x: x0 + 60, y, size: 9, font: BB, color: K }); pg.drawText("ENTRANTES    RECIBÍ :", { x: x0 + 330, y, size: 9, font: BB, color: K });
   const firma = async (p, cx) => { if (!p || !F[p]) return; try { const im = await doc.embedPng(F[p].split(",")[1]), sc = Math.min(44 / im.height, 150 / im.width); pg.drawImage(im, { x: cx - (im.width * sc) / 2, y: y - 58, width: im.width * sc, height: im.height * sc }); } catch (e) {} };
-  await firma(sal, x0 + 120); await firma(ent, x0 + 385);
+  // sin firmas: se firman a mano al imprimir
   const nom = (p) => (p ? [(detalle[p] || {}).empleo || "", p].filter(Boolean).join(" ") : "");
   y -= 70; cen(nom(sal), R, 9, x0 + 120, y, 200); cen(nom(ent), R, 9, x0 + 385, y, 200);
   y -= 14; cen("VºBº EL JEFE DE LA GUARDIA", BB, 9, x0 + 120, y); cen("VºBº EL JEFE DE LA GUARDIA", BB, 9, x0 + 385, y);
@@ -512,7 +512,7 @@ async function avisosGracias() {
   if (q.size) console.log("✔ Gracias avisadas:", q.size);
 }
 
-const VERSION_ROBOT = "14-dic-d";
+const VERSION_ROBOT = "20-dic-a";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
