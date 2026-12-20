@@ -220,6 +220,30 @@ async function avisosFallos(ahora) {
 }
 
 // 📋 Lunes desde las 9:00: resumen de la semana para el administrador (una vez por semana).
+// 📊 Día 1 (desde las 9:00): resumen del mes anterior al administrador (una vez por mes).
+async function resumenMensual(ahora) {
+  const dia = Number(fmt(ahora, { day: "numeric" })), hora = Number(fmt(ahora, { hour: "2-digit", hour12: false }));
+  if (dia !== 1 || hora < 9) return;
+  const y = Number(fmt(ahora, { year: "numeric" })), m = Number(fmt(ahora, { month: "numeric" }));
+  const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1, mm = `${py}-${String(pm).padStart(2, "0")}`;
+  const ref = db.doc("resumenes/mes-" + mm);
+  if ((await ref.get()).exists) return;
+  const ap = await db.collection("aprobados").where("email", "==", ADMIN_EMAIL).get();
+  if (ap.empty) return;
+  const yo = ap.docs[0].data().nombre;
+  const q = await db.collection("guardias").where(admin.firestore.FieldPath.documentId(), ">=", mm + "-01").where(admin.firestore.FieldPath.documentId(), "<=", mm + "-31").get();
+  const G = {};
+  q.docs.forEach((d) => { for (const [p, t] of Object.entries((d.data() || {}).s || {})) if (t === "G") G[p] = (G[p] || 0) + 1; });
+  const L = Object.entries(G).sort((a, b) => b[1] - a[1]);
+  if (!L.length) { await ref.set({ fecha: ahora.toISOString(), texto: "sin datos" }); return; }
+  const media = L.reduce((a, x) => a + x[1], 0) / L.length, carg = L.filter((x) => x[1] >= media + 2).map((x) => `${x[0]} (${x[1]})`);
+  const MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"][pm - 1];
+  const body = `${MES[0].toUpperCase() + MES.slice(1)}: más guardias ${L[0][0]} (${L[0][1]}), menos ${L[L.length - 1][0]} (${L[L.length - 1][1]}), media ${media.toFixed(1)}.${carg.length ? " ⚠️ Van cargados: " + carg.join(", ") + "." : ""} Detalle en Cambios → Resumen del mes.`;
+  const n = await enviarA(yo, "📊 Resumen de " + MES, body);
+  await ref.set({ fecha: ahora.toISOString(), texto: body, enviados: n });
+  console.log(`✔ Resumen mensual: ${body}`);
+}
+
 async function resumenSemanal(ahora) {
   const dia = fmt(ahora, { weekday: "short" }), hora = Number(fmt(ahora, { hour: "2-digit", hour12: false }));
   if (!/^(lun|mon)/i.test(dia) || hora < 9) return;
@@ -512,7 +536,7 @@ async function avisosGracias() {
   if (q.size) console.log("✔ Gracias avisadas:", q.size);
 }
 
-const VERSION_ROBOT = "20-dic-b";
+const VERSION_ROBOT = "21-dic-a";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
@@ -533,22 +557,24 @@ async function main() {
   await avisosFirma().catch((e) => console.error("Firma digital:", e.message || e));
   await avisosFirmasNuevas().catch((e) => console.error("Firmas nuevas:", e.message || e));
   await avisosGracias().catch((e) => console.error("Gracias:", e.message || e));
-  await avisosCambios(ahora);
+  await avisosCambios(ahora).catch((e) => console.error("Cambios:", e.message || e));
   await avisosFallos(ahora).catch((e) => console.error("Fallos:", e.message || e));
   await avisoPublicado(ahora).catch((e) => console.error("Publicado:", e.message || e));
   await avisoComunicados(ahora).catch((e) => console.error("Comunicados:", e.message || e));
   await avisoCierre(ahora).catch((e) => console.error("Cierre:", e.message || e));
   await resumenSemanal(ahora).catch((e) => console.error("Resumen:", e.message || e));
+  await resumenMensual(ahora).catch((e) => console.error("Resumen mensual:", e.message || e));
   await avisosBolsa(ahora).catch((e) => console.error("Bolsa:", e.message || e));
   const hora = Number(fmt(ahora, { hour: "2-digit", hour12: false }));
-  if (hora < 20 || hora > 22) { console.log("Recordatorio de la víspera: fuera de hora en España (" + hora + "h). Sale entre las 20:00 y las 22:59."); return; }
+  // ventana amplia: GitHub retrasa a veces las pasadas programadas y con 3 h se podía quedar sin pasar ninguna
+  if (hora < 18 || hora > 23) { console.log("Recordatorio de la víspera: fuera de hora en España (" + hora + "h). Sale entre las 18:00 y las 23:59."); return; }
   const hoy = fmt(ahora, { year: "numeric", month: "2-digit", day: "2-digit" });
   const d = new Date(hoy + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1);
   const k = d.toISOString().slice(0, 10);
   const marca = db.doc("avisosEnviados/" + k);
   if ((await marca.get()).exists) { console.log("Los avisos para", k, "ya se enviaron."); return; }
   const g = await db.doc("guardias/" + k).get();
-  if (!g.exists) { console.log("No hay cuadrante para", k); await marca.set({ enviados: 0, fecha: ahora.toISOString() }); return; }
+  if (!g.exists) { console.log("No hay cuadrante para", k, "(se vuelve a mirar en la siguiente pasada)"); return; }
   const s = g.data().s || {};
   const push = await db.collection("push").get();
   const mensajes = [], refs = [], titulos = [];
@@ -565,6 +591,8 @@ async function main() {
     ok = r.successCount; ENVIADOS += ok;
     await Promise.all(r.responses.map((x, i) => anotar([refs[i]], [x], titulos[i])));
   }
+  if (mensajes.length && !ok) { console.error(`✖ ${k}: no se pudo entregar ningún aviso de ${mensajes.length}; se reintenta en la siguiente pasada.`); return; }
+  if (!mensajes.length) console.log(`⚠ ${k}: nadie de los que tienen avisos activados sale de guardia/imaginaria. Nombres con avisos: ${push.docs.map((d) => (d.data() || {}).nombre).filter(Boolean).join(", ") || "ninguno"} · de servicio: ${Object.keys(s).join(", ")}`);
   await marca.set({ enviados: ok, fecha: ahora.toISOString() });
   console.log(`✔ ${k}: ${ok} avisos enviados de ${mensajes.length}.`);
 }
