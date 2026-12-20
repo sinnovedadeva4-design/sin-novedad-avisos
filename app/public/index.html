@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-14m",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-20a",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1445,7 +1445,7 @@ const ICONS={
  aj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.8-3.4 3-5 6-5s5.2 1.6 6 5M16 5.5a3 3 0 010 5.4M18 15c1.6.6 2.6 2.2 3 5"/></svg>'};
 function renderNav(){
   document.querySelector("nav").style.display=S.yo?"":"none";if(!S.yo){$("nav").innerHTML="";return}
-  const it=[["cal","Cuadrante"],...(S.obs?[]:[["mis","Mis días",paraMi().length]]),["tab","Tablón",buscaList().length+comunNuevos().length],["his","Cambios"],["par","Partes"],["hrs","Balance"],["arc","Archivo"]];
+  const it=[["cal","Cuadrante"],...(S.obs?[]:[["mis","Mis días",paraMi().length]]),["tab","Tablón",buscaList().length+comunNuevos().length],["his","Cambios"],...(verPartes()?[["par","Partes"]]:[]),["hrs","Balance"],["arc","Archivo"]];
   $("nav").style.gridTemplateColumns=`repeat(${it.length},1fr)`;$("nav").innerHTML=it.map(([k,l,c])=>`<button class="${S.tab===k?"on":""}" data-a="tab" data-v="${k}">${ICONS[k]}${c?`<span class="cnt">${c}</span>`:""}${l}</button>`).join("");
 }
 function fitPills(){
@@ -1693,7 +1693,7 @@ const GUIA=[
  ["📅","Tu cuadrante y tus días","<b>Cuadrante</b>: el mes entero. Toca un día para ver quién entra y desliza a los lados en la vista Mes para cambiar de mes.<br><br>🟩 <b>Verde</b>: tus guardias.<br>🟦 <b>Azul discontinuo «TÚ ☾»</b>: tus imaginarias.<br>⬜ <b>Blanco «HOY»</b>: el día de hoy.<br><br>🛡️ <b>Hoy</b>: quién está hoy de servicio, para compartir por WhatsApp."],
  ["🔔","Activa los avisos","Te avisará la víspera de cada servicio, cuando te pidan un cambio y cuando te acepten o rechacen uno.<br><br><span class='small muted'>En iPhone, primero instala la app: Compartir → «Añadir a pantalla de inicio», y ábrela desde el icono.</span>@@AVISOS@@"],
  ["🧠","Encuéntrame un cambio","En <b>Mis días</b> tienes el botón <b>🔄 Pedir un cambio</b>. ¿No sabes con quién? Abre el servicio y pulsa <b>🧠 Encuéntrame un cambio</b>: la app mira a todo el equipo y te enseña todas las opciones que cumplen el descanso.<br><br>Con un toque se envía la solicitud. ⭐ = al otro le viene bien.<br><br>⚠️ Guardia solo por guardia e imaginaria solo por imaginaria."],
- ["📋","Partes","En la pestaña <b>📋 Partes</b> están los papeles de la guardia, rellenos solos con quien está de servicio.<br><br>🎥 <b>Horario de cámaras</b>: las 24 horas salen repartidas a partes iguales y por antigüedad. La noche (con 3: 22–01, 01–04, 04–07; con 2: 22–02:30 y 02:30–07; y de 07:00 a 08:15 el que no baja al puesto). Si os hacéis un favor, cambiad quién hace cada turno.<br><br>🖨️ La hoja sale como la de siempre, con vuestras firmas. Pásala al ordenador de la guardia por Bluetooth (Android) o imprímela directamente desde el móvil."],
+ ["📋","Partes","En la pestaña <b>📋 Partes</b> están los papeles de la guardia, rellenos solos con quien está de servicio.<br><br>🎥 <b>Horario de cámaras</b>: las 24 horas salen repartidas a partes iguales y por antigüedad. La noche (con 3: 22–01, 01–04, 04–07; con 2: 22–02:30 y 02:30–07; y de 07:00 a 08:15 el que no baja al puesto). Si os hacéis un favor, cambiad quién hace cada turno.<br><br>🖨️ La hoja sale como la de siempre, con los nombres, y se firma a mano. Pásala al ordenador de la guardia por Bluetooth (Android) o imprímela directamente desde el móvil."],
  ["📄","Cambios justificados","⏱️ Los cambios se piden con <b>48 horas de antelación</b> como mínimo.<br><br>📝 El <b>motivo es obligatorio</b>: va en la solicitud oficial (Anexo A). Si es por causa médica, examen oficial…, adjunta el <b>📎 justificante</b> (foto o PDF): solo lo ven el administrador y seguridad.<br><br>✍️ La primera vez que pidas o aceptes un cambio, la app te pide <b>firmar con el dedo</b>. Se guarda y no te la vuelve a pedir.<br><br>🔒 Con el plazo cerrado también se puede, siempre justificado."],
  ["🔁","Bolsa de cambios","Marca en tus días <b>🔄 Busco cambio</b> o <b>🏖️ Quiero librar este día</b>.<br><br>La app cruza lo de todos y, si lo tuyo encaja con lo de otro, os avisa a los dos. Lo ves en <b>Tablón → Encajan</b>."],
  ["✅","Cuando se acepta","El cuadrante se actualiza solo (⇄) y la app rellena la <b>solicitud (Anexo A)</b> con vuestras firmas y la envía sola a la oficina de seguridad. Os llega un aviso cuando ya está enviada: <b>no tenéis que hacer nada más</b>.<br><br>⏳ Si te piden un cambio y no lo aceptas, el último día te llega un recordatorio antes de que caduque.<br><br>📢 Los <b>avisos</b> del mando salen en el Tablón: pulsa <b>✅ Enterado</b> al leerlos.<br><br>Para cualquier duda, habla con Romero. ¡Sin novedad! 🫡"]
@@ -2121,6 +2121,7 @@ function camCargar(k){if(k in CAM)return;CAM[k]=null;S.db.doc("camaras/"+k).get(
 function camDiaActual(){const now=new Date(),k=hoy(),[hh,mm]=String(S.relevo||"08:00").split(":").map(Number);return now.getHours()*60+now.getMinutes()<(hh*60+mm)?addDays(k,-1):k}
 async function camGuardar(k,turnos,txt){const v={turnos,por:S.yo,fecha:new Date().toISOString()};if(await w(()=>S.db.doc("camaras/"+k).set(v),txt||"Guardado ✔")){CAM[k]=v;render()}}
 function vPartes(){
+  if(!verPartes())return `<div class="emptyst"><div class="e">🔒</div>Los partes solo los ven los compañeros de la guardia.</div>`;
   if(S.parte==="cam")return vCamaras();
   if(S.parte==="inv")return vInventario();
   if(S.parte==="veh")return vVehiculos();
@@ -2140,7 +2141,7 @@ function vCamaras(){
   h+=`<div class="small muted" style="margin:6px 2px 10px">${c&&c.por?`Cambiado por <b>${esc(c.por)}</b> · ${new Date(c.fecha).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}`:"Repartido por antigüedad y a partes iguales. Si os hacéis un favor, cambia quién hace cada turno."}</div>`;
   if(ed){h+=`<details class="card" style="padding:10px 14px"><summary style="cursor:pointer;font-weight:700">➕ Añadir un turno</summary><div class="small muted" style="margin:6px 0">Para partir un turno o apuntar uno extra. Quita con ✕ los que sobren.</div><div class="field" style="align-items:center;flex-wrap:wrap"><input id="camd" type="time" value="09:00" style="max-width:110px"><span class="muted">a</span><input id="camh" type="time" value="12:00" style="max-width:110px"><select id="camp" style="flex:1;min-width:120px">${gente.map(p=>`<option>${esc(p)}</option>`).join("")}</select><button class="btn pri sm" data-a="camadd" data-v="${k}">Añadir</button></div></details>`;
     if(c)h+=`<button class="btn sm" data-a="camreset" data-v="${k}" style="margin:4px 0 0">↺ Volver al reparto por antigüedad</button>`}
-  h+=`<div class="sec">🖨️ Hoja para entregar</div><div class="card"><div class="small muted" style="margin-bottom:10px">Sale como la de siempre, con el horario, los nombres y la firma de cada uno (la que tiene guardada en su perfil).</div>
+  h+=`<div class="sec">🖨️ Hoja para entregar</div><div class="card"><div class="small muted" style="margin-bottom:10px">Sale como la de siempre, con el horario y los nombres. Se firma a mano.</div>
     <button class="btn pri" data-a="campdf" data-v="${k}" style="width:100%;justify-content:center">📄 Ver / compartir / imprimir la hoja (PDF)</button>
     ${S.obs?"":`<button class="btn" data-a="camenviar" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px" ${S.invEnvio?"":"disabled"}>📧 Enviar al correo de la guardia</button>${S.invEnvio?"":`<div class="small muted" style="text-align:center;margin-top:4px">Se activará cuando el administrador configure el correo de los partes.</div>`}`}
     <button class="btn sm" data-a="camayuda" style="width:100%;justify-content:center;margin-top:8px">❓ ¿Cómo la paso al ordenador de la guardia?</button></div>`;
@@ -2160,8 +2161,8 @@ async function camPDF(k){
   const T=camTurnos(k).slice(0,N),filas=T.map((t,i)=>[i,t]);
   for(const [r,t] of filas){const y=top-hh-(r+1)*rh,ty=y+5.3;cen(`${t.d} - ${t.h}`,R,10,x0+cw/2,ty);
     let nm=[emp(t.p),t.p].filter(Boolean).join(" "),sz=10;while(R.widthOfTextAtSize(nm,sz)>cw-8&&sz>6.5)sz-=.5;cen(nm,R,sz,x0+cw*1.5,ty);
-    const im=await png(t.p);if(im){const hmax=rh-2.5,wmax=cw-10,sc=Math.min(hmax/im.height,wmax/im.width);pg.drawImage(im,{x:x0+cw*2.5-im.width*sc/2,y:y+1.2,width:im.width*sc,height:im.height*sc})}}
-  const jf=jefe(k);{const im=jf&&await png(jf);if(im){const sc=Math.min(40/im.height,150/im.width);pg.drawImage(im,{x:297.6-im.width*sc/2,y:bot-92,width:im.width*sc,height:im.height*sc})}}
+    /* sin firma: se firma a mano */}
+  const jf=jefe(k);/* hueco para firmar a mano */
   cen("El MTM más antiguo de la Guardia de Seguridad",R,11,297.6,bot-40);
   if(jf)cen([emp(jf),jf].filter(Boolean).join(" "),R,10,297.6,bot-106);
   const d=parse(addDays(k,1));/* se firma a la mañana siguiente, al salir de guardia */cen(`Roses, a ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`,R,11,297.6,bot-150);
@@ -2210,9 +2211,9 @@ function invFilas(t){const L=[];for(const raw of String(t||"").split(/\r?\n/)){c
 function vInventario(){invCargar();const k=S.invDia||camDiaActual(),n=faltan(k),sal=jefe(k),ent=jefe(addDays(k,1));
   let h=`<div class="mnav"><h2>📋 Inventario</h2><button class="btn sm" data-a="parte" data-v="">‹ Partes</button></div>`;
   h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="invdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${n===0?"Guardia de hoy":n===-1?"Guardia de ayer":n===1?"Guardia de mañana":"Guardia"} · se firma el ${parse(addDays(k,1)).getDate()} de ${MESES[parse(addDays(k,1)).getMonth()].toLowerCase()}</div></div><button class="ib" data-a="invdia" data-v="${addDays(k,1)}">›</button></div>`;
-  h+=`<div class="card"><div class="row" style="gap:10px"><div class="grow"><div class="small muted">Saliente · entregué</div><div class="row" style="gap:6px;margin-top:4px">${sal?av(sal,24)+`<b>${esc(sal)}</b>`:'<span class="muted">—</span>'}</div></div><div class="grow"><div class="small muted">Entrante · recibí</div><div class="row" style="gap:6px;margin-top:4px">${ent?av(ent,24)+`<b>${esc(ent)}</b>`:'<span class="muted">—</span>'}</div></div></div><div class="small muted" style="margin-top:8px">Firma el jefe (el más antiguo) de cada guardia, con la firma guardada en su perfil.</div></div>`;
+  h+=`<div class="card"><div class="row" style="gap:10px"><div class="grow"><div class="small muted">Saliente · entregué</div><div class="row" style="gap:6px;margin-top:4px">${sal?av(sal,24)+`<b>${esc(sal)}</b>`:'<span class="muted">—</span>'}</div></div><div class="grow"><div class="small muted">Entrante · recibí</div><div class="row" style="gap:6px;margin-top:4px">${ent?av(ent,24)+`<b>${esc(ent)}</b>`:'<span class="muted">—</span>'}</div></div></div><div class="small muted" style="margin-top:8px">Firma a mano el jefe (el más antiguo) de cada guardia.</div></div>`;
   if(!S.isOwner){/* 🔒 los demás no ven la lista: solo piden que el robot la genere y la envíe */
-    h+=`<div class="card small" style="line-height:1.55">🔒 El inventario es confidencial: no se puede ver ni descargar desde la app. Al pulsar el botón, se genera con las firmas y se envía directamente al correo oficial configurado por el administrador.</div>`;
+    h+=`<div class="card small" style="line-height:1.55">🔒 El inventario es confidencial: no se puede ver ni descargar desde la app. Al pulsar el botón, se genera con los nombres y se envía directamente al correo oficial configurado por el administrador.</div>`;
     if(S.obs)return h;
     h+=S.invEnvio?`<button class="btn pri" data-a="invpedir" data-v="${k}" style="width:100%;justify-content:center">${(S._invPed||{})[k]?"✔ Pedido · ":"📧 "}Enviar el inventario de esta guardia</button><div class="small muted" style="text-align:center;margin-top:6px">Llega en unos minutos (lo envía el robot en su próxima pasada).</div>`:`<div class="card small muted">El administrador todavía no ha configurado a qué correo se envía.</div>`;
     return h}
@@ -2242,7 +2243,7 @@ async function invPDF(k){
   cen(`Guardia de Seguridad del ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}   (fecha de la firma)`,R,9,297.6,y);
   y-=13;pg.drawText("SALIENTES   ENTREGUÉ :",{x:x0+60,y,size:9,font:BB,color:K});pg.drawText("ENTRANTES    RECIBÍ :",{x:x0+330,y,size:9,font:BB,color:K});
   const firma=async(p,cx)=>{if(!p||!F[p])return;try{const im=await doc.embedPng(F[p].split(",")[1]),sc=Math.min(44/im.height,150/im.width);pg.drawImage(im,{x:cx-im.width*sc/2,y:y-58,width:im.width*sc,height:im.height*sc})}catch(e){}};
-  await firma(jefe(k),x0+120);await firma(jefe(addDays(k,1)),x0+385);
+  /* sin firmas: se firma a mano */
   const nom=p=>p?[emp(p),p].filter(Boolean).join(" "):"";
   y-=70;cen(nom(jefe(k)),R,9,x0+120,y,200);cen(nom(jefe(addDays(k,1))),R,9,x0+385,y,200);
   y-=14;cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+120,y);cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+385,y);
@@ -2379,8 +2380,7 @@ async function vehPDF(k){
     const d=parse(addDays(k,1)),bot=top-hh-N*rh;/* fecha del día siguiente a la guardia */
     cen(`PARTE PERSONAL UNIDAD ENTRADA      ${String(d.getDate()).padStart(2,"0")} / ${String(d.getMonth()+1).padStart(2,"0")} / ${d.getFullYear()}${pages>1?`      (${p+1}/${pages})`:""}`,R,11,250,bot-24,400);
     const jf=jefe(k);cen("El MTM más antiguo de la Guardia de Seguridad",R,9,640,bot-18,300);
-    if(jf){const Fi=await camFirmas();if(Fi[jf])try{const im=await doc.embedPng(Fi[jf].split(",")[1]),sc=Math.min(34/im.height,130/im.width);pg.drawImage(im,{x:640-im.width*sc/2,y:bot-58,width:im.width*sc,height:im.height*sc})}catch(e){}
-      cen([emp(jf),jf].filter(Boolean).join(" "),R,9,640,bot-70,300)}}
+    if(jf)cen([emp(jf),jf].filter(Boolean).join(" "),R,9,640,bot-70,300)}
   return new Blob([await doc.save()],{type:"application/pdf"})}
 const vehNombre=k=>`Parte_entrada_vehiculos_${addDays(k,1)}.pdf`;
 async function vehCompartir(k){toast("Preparando el parte…");let b;try{b=await vehPDF(k);partesMarca(k,"veh","hecho")}catch(e){toast("No se pudo crear: "+(e.message||e));return}
@@ -2624,6 +2624,7 @@ function cambiosMes(){
 }
 /* ---- "Para el oficial": one line per roster cell that changed ---- */
 const verOficial=()=>S.isOwner||S.obs;
+function verPartes(){return S.isOwner||S.consulta||!!(S.yo&&S.miembros.includes(S.yo))}/* 📋 Partes: solo compañeros, el observador y el admin */
 function lineasOficial(sinMarcas){
   const L=[];
   for(const c of S.cambios.filter(c=>c.estado==="aceptado")){
@@ -3866,7 +3867,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   let started=false,cfgOn=false;
   const setYo=()=>{const a=S.aprob[S.uid];
     /* approved accounts whose name isn't in the team are observers (solo consulta): they can see, not change */
-    S.obs=!!(a&&(a.consulta||(S.miembros.length>0&&!S.miembros.includes(a.nombre))));S.yo=a?a.nombre:null;if((a||S.isOwner)&&!cfgOn)subConfig();if(S.yo&&!started)startData();if(started)subOficial()};
+    S.obs=!!(a&&(a.consulta||(S.miembros.length>0&&!S.miembros.includes(a.nombre))));S.consulta=!!(a&&a.consulta);S.yo=a?a.nombre:null;if((a||S.isOwner)&&!cfgOn)subConfig();if(S.yo&&!started)startData();if(started)subOficial()};
   let ofOn=false;
   function subOficial(){if(ofOn||!(S.isOwner||S.obs))return;ofOn=true;db.collection("oficial").onSnapshot(q=>{const o={};q.docs.forEach(x=>{o[x.id]=x.data()||{}});S.oficial=o;if(S.tab==="his")render()},()=>{ofOn=false})}
   function subConfig(){cfgOn=true;db.doc("app/config").onSnapshot(s=>{const x=s.exists?s.data():{};S.miembros=(x.miembros||[]).filter(v=>typeof v==="string");S.detalle=x.detalle||{};S.horas=x.horas||{G:24,I:0};S.ex=(x.ex||[]).filter(v=>typeof v==="string");done("c",s);setYo();render();refreshSheet()},fail("c"))}
