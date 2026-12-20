@@ -167,6 +167,9 @@ service cloud.firestore {
         || (compa() && request.resource.data.tipo == "inventario" && request.resource.data.uid == request.auth.uid
           && id == "inv_" + request.resource.data.dia + "_" + request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
+        || (compa() && request.resource.data.tipo == "personal" && request.resource.data.uid == request.auth.uid
+          && id == "per_" + request.resource.data.dia + "_" + request.auth.uid
+          && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
         || (compa() && request.resource.data.tipo == "camparte" && request.resource.data.uid == request.auth.uid
           && id == "camp_" + request.resource.data.dia + "_" + request.auth.uid
           && !("prueba" in request.resource.data) && !("cambio" in request.resource.data))
@@ -196,6 +199,15 @@ service cloud.firestore {
     match /estadopartes/{k} {
       allow read: if verPartes();
       allow write: if compa();
+    }
+    // 🛏️ Guía de habitaciones (la edita el admin) y parte de personal dentro de cada guardia
+    match /habitaciones/{id} {
+      allow read: if verPartes();
+      allow write: if isAdmin() && request.resource.data.texto is string && request.resource.data.texto.size() < 30000;
+    }
+    match /personalint/{k} {
+      allow read: if verPartes();
+      allow write: if compa() && request.resource.data.filas is list && request.resource.data.filas.size() <= 200;
     }
     // 🚗 Lista de vehículos autorizados (la misma que está en papel en la garita): la leen los de dentro, la edita el admin
     match /vehiculos/{id} {
