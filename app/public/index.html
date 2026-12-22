@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-21a",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-22a",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1405,7 +1405,31 @@ function sheetFdAyuda(){return `<h3 style="text-transform:none">🔏 Cómo firma
   <div class="btns"><button class="btn" data-a="close">Entendido</button></div>`}
 
 /* ---------- render ---------- */
-function render(){renderHdr();renderNav();renderMain()}
+function render(){
+  /* si una pantalla falla al dibujarse, se avisa y se ofrece «Reparar»: nunca se corta el arranque de la app */
+  try{renderHdr()}catch(e){console.error("Cabecera",e)}
+  try{renderNav()}catch(e){console.error("Menú",e)}
+  try{renderMain()}catch(e){console.error("Pantalla",e);$("main").innerHTML=repararHtml("Esta pantalla ha fallado","Prueba otra pestaña del menú. Si sigue igual, pulsa Reparar.")}
+}
+/* ---- 🔧 Reparar: limpia los datos guardados en este móvil y vuelve a cargar todo ---- */
+function repararHtml(t,x){return `<div class="alert" style="background:rgba(224,184,79,.12);border-color:rgba(224,184,79,.55);color:inherit;align-items:center">🔧 <span class="grow"><b>${t}.</b> ${x}</span><button class="btn sm pri" data-a="reparar">Reparar</button></div>`}
+function conLimite(p,ms){return Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error("tiempo")),ms))])}
+let _reparando=false;
+async function reparar(){
+  if(_reparando)return;_reparando=true;
+  try{
+    toast("Comprobando la conexión…");
+    /* sin conexión no se borra nada: lo guardado es lo único que se puede ver */
+    try{const r=await conLimite(fetch("index.html?nv="+Date.now(),{cache:"no-store"}),8000);if(!r.ok)throw 0}
+    catch(e){toast("No hay conexión: prueba con otra red. No se ha borrado nada");return}
+    const A=window.AUTH||{};let libre=false;
+    if(A.user&&A.sinPendientes)libre=await A.sinPendientes(4000);else if(A.configurado&&!A.user)libre=true;
+    if(!libre&&!confirm("Puede haber cambios tuyos sin enviar (o no se puede comprobar). Si sigues, se perderán. ¿Reparar igualmente?"))return;
+    if(S.uid)lsSet("cv_off_"+S.uid,null);
+    lsSet("sn_limpiar","1");/* firebase-shim.js vacía la base de datos local al arrancar */
+    await conLimite(actualizarApp(),5000).catch(()=>location.reload());
+  }finally{_reparando=false}
+}
 function renderHdr(){
   const n=paraMi().length;
   let h=`<div class="top"><div class="logo">${EMB_SVG}<div><h1>Sin <span>novedad</span></h1><small>EVA 4 · Guardia de seguridad</small></div></div>`;
@@ -1424,7 +1448,7 @@ function renderHdr(){
     h+=`<button class="alert" data-a="tab" data-v="mis" style="background:rgba(77,163,255,.13);border-color:#4da3ff;color:inherit"><span style="font-size:18px">🔏</span><span>${fp.length-mand?`Tienes ${fp.length-mand} Anexo${fp.length-mand>1?"s":""} por firmar digitalmente`:""}${fp.length-mand&&mand?" · ":""}${mand?`${mand} esperan la firma del comandante`:""}</span><span style="margin-left:auto">›</span></button>`}}
   if(n&&S.tab!=="mis")h+=`<button class="alert" data-a="tab" data-v="mis"><span class="dot"></span><span>Tienes ${n} cambio${n>1?"s":""} por confirmar</span><span style="margin-left:auto">›</span></button>`;
   if(!S.canWrite)h+=`<div class="info">👁 <div class="small muted">Solo lectura: pide al dueño de la página que te invite como editor.</div></div>`;
-  if(S.stale)h+=`<div class="info"><div class="small muted">No se puede conectar todavía; los datos pueden no estar al día.</div></div>`;
+  if((S.stale||S.lento)&&!S.login&&navigator.onLine!==false)h+=repararHtml("Está tardando en conectar","Los datos pueden no estar al día.");
   $("hdr").innerHTML=h;
 }
 const SEGI={
@@ -1460,7 +1484,7 @@ function renderMain(){
   if(!S._autoGua&&S.idOk&&S.yo&&Object.values(S.loaded||{}).every(Boolean)){S._autoGua=1;try{if(S.tab==="cal"&&servAhora())S.tab="mis"}catch(e){}}
   const m=$("main");
   if(S.login){m.innerHTML=vLogin();return}
-  if(S.err){m.innerHTML=`<div class="emptyst"><div class="e">⚠️</div><b>No se puede conectar con el servidor.</b><p class="small">Revisa la conexión y vuelve a abrir la app.</p></div>`;return}
+  if(S.err){m.innerHTML=`<div class="emptyst"><div class="e">⚠️</div><b>No se puede conectar con el servidor.</b><p class="small">Revisa la conexión y vuelve a abrir la app.</p><button class="btn pri" data-a="reparar">🔧 Reparar</button></div>`;return}
   if(!S.idOk){m.innerHTML=SKEL(S.tab);return}
   if(!S.yo){m.innerHTML=vRegistro();return}
   if(!Object.values(S.loaded).every(Boolean)){m.innerHTML=SKEL(S.tab);return}
@@ -2316,7 +2340,7 @@ const vCorto=n=>{const w=String(n||"").trim().toUpperCase().split(/\s+/).filter(
 function vehParse(t){const L=[];for(const raw of String(t||"").split(/\r?\n/)){const l=raw.trim();if(!l||l.startsWith("#"))continue;const [e,n,v,m,c]=l.split("|").map(x=>(x||"").trim());if(!m)continue;
   const of=/^OFICIAL$/i.test(e);L.push({emp:of?"":e,nombre:n,veh:v,mat:m.toUpperCase(),corto:of?"":(c||vCorto(n)).toUpperCase(),of,k:vNorm(m)})}return L}
 function vehCargar(){if(VEH.texto!==null||VEH._c)return;VEH._c=1;S.db.doc("vehiculos/lista").get().then(x=>{VEH.texto=x.exists?(x.data().texto||""):"";VEH.list=vehParse(VEH.texto);if(S.tab==="par")render()}).catch(()=>{VEH.texto="";VEH.list=[];if(S.tab==="par")render()})}
-function pvSub(k){if(PVsub[k])return;PVsub[k]=S.db.doc("partesveh/"+k).onSnapshot(x=>{PV[k]=x.exists?(x.data().filas||[]):[];if(S.tab==="par"&&S.parte==="veh"){const q=document.activeElement&&document.activeElement.id==="vbus";if(!q)render()}},()=>{PV[k]=[]})}
+function pvSub(k){if(PVsub[k]||!S.db)return;PVsub[k]=S.db.doc("partesveh/"+k).onSnapshot(x=>{PV[k]=x.exists?(x.data().filas||[]):[];if(S.tab==="par"&&S.parte==="veh"){const q=document.activeElement&&document.activeElement.id==="vbus";if(!q)render()}},()=>{PV[k]=[]})}
 const VH={cargado:false,filas:[]};
 /* ¿está de guardia (o imaginaria) ese día? → no sale en todo el día: salida **** */
 const vehDeGuardia=(k,nom)=>{const n=vNorm(nom);if(n.length<3)return false;try{return entries(k).some(([p])=>{const q=vNorm(p);return q===n||q.endsWith(n)||n.endsWith(q)})}catch(e){return false}};
@@ -2470,7 +2494,7 @@ function wxHtml(ini,fin,titulo){wxCargar();const H=WX.d;if(!H)return "";const T=
 
 /* ---- 🛡️ Modo guardia: todo lo de tu servicio en una pantalla ---- */
 const EP={};
-function epSub(k){if(EP[k]!==undefined)return;EP[k]=null;S.db.doc("estadopartes/"+k).onSnapshot(x=>{EP[k]=x.exists?x.data():{};if(S.tab==="mis")render()},()=>{EP[k]={}})}
+function epSub(k){if(EP[k]!==undefined||!S.db)return;EP[k]=null;S.db.doc("estadopartes/"+k).onSnapshot(x=>{EP[k]=x.exists?x.data():{};if(S.tab==="mis")render()},()=>{EP[k]={}})}
 function partesMarca(k,tipo,modo){const v={};v[tipo]={modo,por:S.yo||"",t:new Date().toISOString()};S.db.doc("estadopartes/"+k).set(v,{merge:true}).catch(()=>{})}
 function vGuardia(){const on=servAhora();if(!on)return "";const k=on.k,t=tipoDe(k,S.yo),G=entries(k).filter(([,x])=>x==="G").map(([p])=>p),I=entries(k).filter(([,x])=>x!=="G"&&SERVICIO(x)).map(([p])=>p),jf=jefe(k);
   epSub(k);pvSub(k);const E=EP[k]||{},F=PV[k]||[],mios=t==="G"?camTurnos(k).filter(x=>x.p===S.yo):[];
@@ -3839,6 +3863,7 @@ document.addEventListener("click",async e=>{
     case "guia":S.guiaI=+v;lsSet("cv_guia2","1");openSheet(sheetGuia());break;
     case "pdfmes":await descargarPDF();break;
     case "actualizar":await actualizarApp();break;
+    case "reparar":await reparar();break;
     case "undo":await deshacer();break;
     case "resalta":S.resalta=S.resalta===v?null:v;render();if(S.resalta&&S.vista==="tabla")setTimeout(()=>{const r=document.querySelector(".pdf tr.rs");if(r)r.scrollIntoView({block:"nearest"})},50);break;
     case "enc":if(bloqueado(v)){openSheet(sheetCerrado(v));break}S.encF="";S.encLim=12;openSheet(sheetEncontrar(v));break;
@@ -4052,19 +4077,24 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   S.vista=lsGet("cv_vista2")||"tabla";if(S.vista==="lista")S.vista="tabla";S.irHoy=false;S.cw=Number(lsGet("cv_cw2"))||(innerWidth<600?26:30);
   S.solic={};S.aprob={};S.tel={};S.loaded={c:false,g:false,x:false};
   render();
+  /* si a los 10 s falta algo por llegar, sale el botón «Reparar»; desaparece solo en cuanto llega todo */
+  const vino={};let vence=false;
+  const mirarLento=()=>{const falta=!S.login&&!(["a","p","r"].every(k=>vino[k])&&(!S.yo||["c","g","x"].every(k=>vino[k])));const l=vence&&falta;if(l!==!!S.lento){S.lento=l;render()}};
+  const llego=k=>{vino[k]=true;mirarLento()};
+  setTimeout(()=>{vence=true;mirarLento()},10000);
   const u=await AUTH.ready;
   if(!u){S.login=true;if(AUTH.redirectError)S.loginErr=errAuth(AUTH.redirectError);render();return}
   S.uid=u.uid;S.email=u.email||"";S.isOwner=AUTH.isAdmin;
-  const offOk=cargarOff(u.uid);if(offOk)render();/* abre al momento con lo último guardado; luego se actualiza solo */
   const db=await claude.use("db");
   if(!db){S.login=true;render();return}
-  S.db=db;
+  S.db=db;/* siempre antes de dibujar: el modo guardia ya necesita la base de datos */
+  const offOk=cargarOff(u.uid);if(offOk)render();/* abre al momento con lo último guardado; luego se actualiza solo */
   if(window.PUSH)PUSH.init(db,u.uid).then(()=>render()).catch(()=>{});
   let timer=null;
-  const done=(k,snap)=>{S.loaded[k]=true;if(Object.values(S.loaded).every(Boolean)){clearTimeout(timer);S.stale=false}};
+  const done=(k,snap)=>{llego(k);S.loaded[k]=true;if(Object.values(S.loaded).every(Boolean)){clearTimeout(timer);S.stale=false}};
   const fail=k=>e=>{S.loaded[k]=true;S.stale=true;render()};
   const idf={a:false,p:false,r:false};
-  const idDone=k=>{idf[k]=true;if(Object.values(idf).every(Boolean)&&!S.idOk){S.idOk=true}};
+  const idDone=k=>{llego(k);idf[k]=true;if(Object.values(idf).every(Boolean)&&!S.idOk){S.idOk=true}};
   let started=false,cfgOn=false;
   const setYo=()=>{const a=S.aprob[S.uid];
     /* approved accounts whose name isn't in the team are observers (solo consulta): they can see, not change */

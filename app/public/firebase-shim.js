@@ -8,6 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  waitForPendingWrites, clearIndexedDbPersistence,
   doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, onSnapshot, query, orderBy, limit, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
@@ -25,6 +26,15 @@ if (configurado) {
     fs = initializeFirestore(app, {});
   }
 }
+const conTope = (p, ms) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko(new Error("tiempo")), ms))]);
+// Botón «Reparar»: vacía la copia local de la base de datos antes de usarla (la sesión no se toca).
+let limpieza = Promise.resolve();
+try {
+  if (fs && localStorage.getItem("sn_limpiar") === "1") {
+    localStorage.removeItem("sn_limpiar");
+    limpieza = conTope(clearIndexedDbPersistence(fs), 5000).catch((e) => console.error("Reparar", e));
+  }
+} catch (_) {}
 
 // ---------- errores con los mismos códigos que esperaba la app ----------
 const mapErr = (e) => ({
@@ -96,6 +106,8 @@ window.AUTH = {
   },
   async recuperar(email) { await sendPasswordResetEmail(auth, email); },
   async salir() { await signOut(auth); },
+  // true = no queda nada sin enviar; false = queda algo o no se ha podido comprobar a tiempo
+  sinPendientes: (ms) => conTope(waitForPendingWrites(fs), ms).then(() => true, () => false),
   async llamar(nombre, datos) {
     const f = httpsCallable(getFunctions(app, "europe-west1"), nombre);
     const r = await f(datos || {});
@@ -111,7 +123,7 @@ if (configurado) {
   onAuthStateChanged(auth, (u) => {
     window.AUTH.user = u;
     window.AUTH.isAdmin = esAdmin(u);
-    if (first) { first = false; resolveReady(u); }
+    if (first) { first = false; limpieza.then(() => resolveReady(u)); }
     else location.reload();
   });
 } else {
