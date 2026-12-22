@@ -54,7 +54,7 @@ function docRef(path) {
   return {
     id: r.id, path,
     get: () => getDoc(r).then(wrapDoc, fail),
-    set: (d) => setDoc(r, d).catch(fail),
+    set: (d, op) => (op ? setDoc(r, d, op) : setDoc(r, d)).catch(fail), // op = { merge: true }: cambia solo esos campos y conserva el resto
     update: (d) => updateDoc(r, d).catch(fail),
     delete: () => deleteDoc(r).catch(fail),
     onSnapshot: (next, err) => onSnapshot(r, (s) => next(wrapDoc(s)), (e) => err && err(mapErr(e))),
