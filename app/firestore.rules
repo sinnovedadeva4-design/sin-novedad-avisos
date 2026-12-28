@@ -220,6 +220,8 @@ service cloud.firestore {
       allow read: if verPartes();
       allow write: if compa() && request.resource.data.filas is list && request.resource.data.filas.size() <= 300;
     }
+    // 📋 Firmas del inventario por guardia (quién firma y con qué nº de arma; el jefe de la guardia)
+    match /partesinv/{k} { allow read: if verPartes(); allow write: if compa(); }
     match /inventario/{id} {
       allow read, write: if isAdmin();
     }
