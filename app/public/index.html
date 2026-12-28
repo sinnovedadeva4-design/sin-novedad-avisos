@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-28c",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-28d",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -893,10 +893,10 @@ async function enviarOficina(c,id){
   const m=correoOficina(c);
   if(S.anexo){/* 📨 Gratis: lo manda el robot de GitHub desde Gmail, con el Anexo A adjunto */
     let docs=[],err=null;
-    try{docs=await anexoDocs(c)}catch(e){err=String(e&&e.message||e).slice(0,200)}
+    /* 📄 Solo en PDF (se ve igual en todas partes, también en el iPhone). Si el PDF fallara, va en Word para que no se quede sin Anexo */
+    try{docs=await anexoPDFs(c,true)}catch(e){err=String(e&&e.message||e).slice(0,200)}
+    if(!docs.length){try{docs=await anexoDocs(c);err=null}catch(e){err=String(e&&e.message||e).slice(0,200)}}
     const docx=docs.length>0;
-    /* 📄 además en PDF: el Word se ve descuadrado en el iPhone y en las vistas previas; el PDF se ve igual en todas partes */
-    try{const P=await anexoPDFs(c,true);docs=[...P,...docs]}catch(e){}
     try{
       if(docs.length)await guardarAdjuntos(id,docs).catch(e=>{err=String(e&&e.message||e).slice(0,200);docs=[]});
       await S.db.doc("correos/"+id).set({cambio:id,asunto:m.asunto,texto:m.texto,nAdj:docs.length,por:S.yo||"",creado:new Date().toISOString()});
