@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-22a",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-28b",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -895,6 +895,8 @@ async function enviarOficina(c,id){
     let docs=[],err=null;
     try{docs=await anexoDocs(c)}catch(e){err=String(e&&e.message||e).slice(0,200)}
     const docx=docs.length>0;
+    /* 📄 además en PDF: el Word se ve descuadrado en el iPhone y en las vistas previas; el PDF se ve igual en todas partes */
+    try{const P=await anexoPDFs(c,true);docs=[...P,...docs]}catch(e){}
     try{
       if(docs.length)await guardarAdjuntos(id,docs).catch(e=>{err=String(e&&e.message||e).slice(0,200);docs=[]});
       await S.db.doc("correos/"+id).set({cambio:id,asunto:m.asunto,texto:m.texto,nAdj:docs.length,por:S.yo||"",creado:new Date().toISOString()});
@@ -1302,7 +1304,7 @@ function cargarPDFLib(){if(window.PDFLib)return Promise.resolve(window.PDFLib);i
 let _plantillaPDF=null;
 async function plantillaPDF(){if(!_plantillaPDF){const r=await fetch("anexo-a.pdf?v="+VERSION);if(!r.ok)throw new Error("No encuentro la plantilla PDF del Anexo A");_plantillaPDF=new Uint8Array(await r.arrayBuffer())}return _plantillaPDF}
 /* rellena la plantilla PDF del Anexo A (página 1). h = {tipo, motivo, frase:[[texto,negrita],...], lugar, f1, f2}. Devuelve Uint8Array */
-async function rellenarPDF(PDFLib,plantilla,h){
+async function rellenarPDF(PDFLib,plantilla,h,FI){
   const {PDFDocument,StandardFonts,rgb,PDFName,PDFString}=PDFLib;
   const doc=await PDFDocument.load(plantilla),pg=doc.getPages()[0],H=pg.getHeight();
   const F=await doc.embedFont(StandardFonts.Helvetica),FB=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -1328,6 +1330,11 @@ async function rellenarPDF(PDFLib,plantilla,h){
   // NOMBRES BAJO LAS FIRMAS
   tapa(60,549,265,565);tapa(360,549,560,565);
   centro(h.f1,163.1,561.2);centro(h.f2,460.8,561.2);
+  // ✍️ firmas dibujadas (si las hay): en el hueco de cada firma
+  if(FI){for(const [p,[x0,y0,x1,y1]] of [[h.p1,[88,462,238,520]],[h.p2,[386,462,536,520]]]){if(!FI[p])continue;
+    try{const im=await doc.embedPng(b64aU8(FI[p].split(",")[1])),sc=Math.min((y1-y0)/im.height,(x1-x0)/im.width);const w=im.width*sc,hh=im.height*sc;
+      pg.drawImage(im,{x:(x0+x1)/2-w/2,y:H-y1+((y1-y0)-hh)/2,width:w,height:hh})}catch(e){}}
+    doc.setTitle("Anexo A - Solicitud de cambio de servicio");return await doc.save({useObjectStreams:false})}
   // Campos de firma vacíos para AutoFirma (quien lo tenía · quien lo realiza · comandante)
   const ctx=doc.context,annots=[],campos=[["Firma de quien lo tenia nombrado",[88,462,238,520]],["Firma de quien lo realizara",[386,462,536,520]],["Firma del comandante",[205,632,433,735]]];
   const fields=[];
@@ -1341,8 +1348,9 @@ async function rellenarPDF(PDFLib,plantilla,h){
   return await doc.save({useObjectStreams:false})}
 
 
-async function anexoPDFs(c){const L=await cargarPDFLib(),T=await plantillaPDF(),out=[];
-  for(const h of anexoTexto(c)){const b=await rellenarPDF(L,T.slice(),h);
+async function anexoPDFs(c,conFirmas){const L=await cargarPDFLib(),T=await plantillaPDF(),out=[];
+  let FI=null;if(conFirmas){FI={};try{const q=await S.db.collection("firmas").get();q.docs.forEach(d=>{const v=d.data()||{};if(v.nombre&&/^data:image\/png;base64,/.test(v.png||""))FI[v.nombre]=v.png})}catch(e){}}
+  for(const h of anexoTexto(c)){const b=await rellenarPDF(L,T.slice(),h,FI);
     out.push({nombre:`Anexo_A_${h.dia}_${String(/^__/.test(h.p1)?((S.detalle[h.p1]||{}).nombre||"Companero").split(/\s+/).slice(-2)[0]:h.p1).replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g,"_")}.pdf`,blob:new Blob([b],{type:"application/pdf"})})}
   return out}
 const nFirmasPDF=u8=>{let s="";for(let i=0;i<u8.length;i+=65536)s+=String.fromCharCode.apply(null,u8.subarray(i,i+65536));return (s.match(/\/ByteRange\s*\[/g)||[]).length};
@@ -1405,31 +1413,7 @@ function sheetFdAyuda(){return `<h3 style="text-transform:none">🔏 Cómo firma
   <div class="btns"><button class="btn" data-a="close">Entendido</button></div>`}
 
 /* ---------- render ---------- */
-function render(){
-  /* si una pantalla falla al dibujarse, se avisa y se ofrece «Reparar»: nunca se corta el arranque de la app */
-  try{renderHdr()}catch(e){console.error("Cabecera",e)}
-  try{renderNav()}catch(e){console.error("Menú",e)}
-  try{renderMain()}catch(e){console.error("Pantalla",e);$("main").innerHTML=repararHtml("Esta pantalla ha fallado","Prueba otra pestaña del menú. Si sigue igual, pulsa Reparar.")}
-}
-/* ---- 🔧 Reparar: limpia los datos guardados en este móvil y vuelve a cargar todo ---- */
-function repararHtml(t,x){return `<div class="alert" style="background:rgba(224,184,79,.12);border-color:rgba(224,184,79,.55);color:inherit;align-items:center">🔧 <span class="grow"><b>${t}.</b> ${x}</span><button class="btn sm pri" data-a="reparar">Reparar</button></div>`}
-function conLimite(p,ms){return Promise.race([p,new Promise((_,ko)=>setTimeout(()=>ko(new Error("tiempo")),ms))])}
-let _reparando=false;
-async function reparar(){
-  if(_reparando)return;_reparando=true;
-  try{
-    toast("Comprobando la conexión…");
-    /* sin conexión no se borra nada: lo guardado es lo único que se puede ver */
-    try{const r=await conLimite(fetch("index.html?nv="+Date.now(),{cache:"no-store"}),8000);if(!r.ok)throw 0}
-    catch(e){toast("No hay conexión: prueba con otra red. No se ha borrado nada");return}
-    const A=window.AUTH||{};let libre=false;
-    if(A.user&&A.sinPendientes)libre=await A.sinPendientes(4000);else if(A.configurado&&!A.user)libre=true;
-    if(!libre&&!confirm("Puede haber cambios tuyos sin enviar (o no se puede comprobar). Si sigues, se perderán. ¿Reparar igualmente?"))return;
-    if(S.uid)lsSet("cv_off_"+S.uid,null);
-    lsSet("sn_limpiar","1");/* firebase-shim.js vacía la base de datos local al arrancar */
-    await conLimite(actualizarApp(),5000).catch(()=>location.reload());
-  }finally{_reparando=false}
-}
+function render(){renderHdr();renderNav();renderMain()}
 function renderHdr(){
   const n=paraMi().length;
   let h=`<div class="top"><div class="logo">${EMB_SVG}<div><h1>Sin <span>novedad</span></h1><small>EVA 4 · Guardia de seguridad</small></div></div>`;
@@ -1448,7 +1432,7 @@ function renderHdr(){
     h+=`<button class="alert" data-a="tab" data-v="mis" style="background:rgba(77,163,255,.13);border-color:#4da3ff;color:inherit"><span style="font-size:18px">🔏</span><span>${fp.length-mand?`Tienes ${fp.length-mand} Anexo${fp.length-mand>1?"s":""} por firmar digitalmente`:""}${fp.length-mand&&mand?" · ":""}${mand?`${mand} esperan la firma del comandante`:""}</span><span style="margin-left:auto">›</span></button>`}}
   if(n&&S.tab!=="mis")h+=`<button class="alert" data-a="tab" data-v="mis"><span class="dot"></span><span>Tienes ${n} cambio${n>1?"s":""} por confirmar</span><span style="margin-left:auto">›</span></button>`;
   if(!S.canWrite)h+=`<div class="info">👁 <div class="small muted">Solo lectura: pide al dueño de la página que te invite como editor.</div></div>`;
-  if((S.stale||S.lento)&&!S.login&&navigator.onLine!==false)h+=repararHtml("Está tardando en conectar","Los datos pueden no estar al día.");
+  if(S.stale)h+=`<div class="info"><div class="small muted">No se puede conectar todavía; los datos pueden no estar al día.</div></div>`;
   $("hdr").innerHTML=h;
 }
 const SEGI={
@@ -1484,7 +1468,7 @@ function renderMain(){
   if(!S._autoGua&&S.idOk&&S.yo&&Object.values(S.loaded||{}).every(Boolean)){S._autoGua=1;try{if(S.tab==="cal"&&servAhora())S.tab="mis"}catch(e){}}
   const m=$("main");
   if(S.login){m.innerHTML=vLogin();return}
-  if(S.err){m.innerHTML=`<div class="emptyst"><div class="e">⚠️</div><b>No se puede conectar con el servidor.</b><p class="small">Revisa la conexión y vuelve a abrir la app.</p><button class="btn pri" data-a="reparar">🔧 Reparar</button></div>`;return}
+  if(S.err){m.innerHTML=`<div class="emptyst"><div class="e">⚠️</div><b>No se puede conectar con el servidor.</b><p class="small">Revisa la conexión y vuelve a abrir la app.</p></div>`;return}
   if(!S.idOk){m.innerHTML=SKEL(S.tab);return}
   if(!S.yo){m.innerHTML=vRegistro();return}
   if(!Object.values(S.loaded).every(Boolean)){m.innerHTML=SKEL(S.tab);return}
@@ -2225,19 +2209,52 @@ document.addEventListener("change",e=>{const el=e.target;if(!el||el.dataset.camp
 /* ---- 📋 Partes: Inventario cuerpo de guardia (la lista vive en la base de datos, nunca en el código público) ---- */
 const INV={texto:null,cargado:false,por:"",fecha:""};
 function invCargar(force){if(!S.isOwner||(INV.cargado&&!force))return;INV.cargado=true;/* 🔒 solo el administrador lee la lista */
-  S.db.doc("inventario/plantilla").get().then(x=>{const v=x.exists?x.data():{};INV.texto=v.texto||"";INV.por=v.por||"";INV.fecha=v.fecha||"";if(S.tab==="par")render();refreshSheet()}).catch(()=>{INV.texto="";if(S.tab==="par")render()});
-  S.db.doc("inventario/config").get().then(x=>{INV.para=(x.exists&&x.data().para)||"";if(S.tab==="par")render()}).catch(()=>{INV.para=""})}
+  S.db.doc("inventario/plantilla").get().then(x=>{const v=x.exists?x.data():{};INV.texto=v.texto||"";INV.por=v.por||"";INV.fecha=v.fecha||"";
+    if(S.isOwner&&!(S.armas||[]).length){const A=invArmas(INV.texto);if(A.length)S.db.doc("app/config").set({armas:A},{merge:true}).catch(()=>{})}if(S.tab==="par")render();refreshSheet()}).catch(()=>{INV.texto="";if(S.tab==="par")render()});
+  S.db.doc("inventario/config").get().then(x=>{INV.para=(x.exists&&x.data().para)||"";
+    /* se arregla solo: hay correo de los partes guardado pero el interruptor de envío se había quedado apagado */
+    if(S.isOwner&&INV.para&&!S.invEnvio){S.db.doc("app/ajustes").set({invEnvio:true},{merge:true}).then(()=>{S.invEnvio=true;render()}).catch(()=>{})}
+    if(S.tab==="par")render()}).catch(()=>{INV.para=""})}
 async function invPedir(k){if(!S.uid||S.obs)return;if(!S.invEnvio){toast("El administrador aún no ha configurado el correo de destino");return}
-  if(await w(()=>S.db.doc(`correos/inv_${k}_${S.uid}`).set({tipo:"inventario",uid:S.uid,dia:k,nombre:S.yo||"",creado:new Date().toISOString()}),"📧 Inventario en camino · llega en unos minutos")){S._invPed=S._invPed||{};S._invPed[k]=1;partesMarca(k,"inv","enviado");render()}}
+  const f=invLeerForm(k),fir={sal:f.sal,ent:f.ent,jsal:f.jsal,jent:f.jent};
+  if(!f.jsal.n||!f.jent.n){if(!confirm("Falta el nombre de algún jefe de la guardia. Saldrá en blanco para escribirlo a mano. ¿Enviar igualmente?"))return}
+  const J=[...new Set([f.jsal.n,f.jent.n,...String(lsGet("cv_jefes")||"").split("|")].filter(Boolean))].slice(0,12);lsSet("cv_jefes",J.join("|"));if(f.jent.a)lsSet("cv_jefeA",f.jent.a);
+  await S.db.doc("partesinv/"+k).set({...fir,por:S.yo||"",fecha:new Date().toISOString()}).catch(()=>{});INVF[k]=fir;S._invEd=null;
+  if(await w(()=>S.db.doc(`correos/inv_${k}_${S.uid}`).set({tipo:"inventario",uid:S.uid,dia:k,nombre:S.yo||"",creado:new Date().toISOString(),firmas:fir}),"📧 Inventario en camino · llega en unos minutos")){S._invPed=S._invPed||{};S._invPed[k]=1;partesMarca(k,"inv","enviado");render()}}
 function invFilas(t){const L=[];for(const raw of String(t||"").split(/\r?\n/)){const l=raw.trim();if(!l)continue;
   if(l.startsWith("##")){const [a,b,c]=l.replace(/^##\s*/,"").split("|").map(x=>x.trim());L.push({k:"sec",a:a||"",b:b||"CANTIDAD",c:c||"OBSERVACIONES"})}
   else if(l.startsWith("!")){const [a,b,c]=l.replace(/^!\s*/,"").split("|").map(x=>x.trim());L.push({k:"neg",a:a||"",b:b||"",c:c||""})}
   else{const [a,b,c]=l.split("|").map(x=>x.trim());L.push({k:"it",a:a||"",b:b||"",c:c||""})}}
   return L}
+/* ---- 📋 Inventario: firman todos los de guardia (con su nº de arma) + VºBº del jefe de la guardia ---- */
+const INVF={};
+["change","input"].forEach(ev=>document.addEventListener(ev,e=>{const id=(e.target&&e.target.id)||"";if(/^inv_(sal|ent|jsal|jent)/.test(id))S._invEd=invLeerForm(S.invDia||camDiaActual())}));/* partesinv/{k}: {sal:{p:arma},ent:{p:arma},jsal:{n,a},jent:{n,a}} */
+function invFirmCargar(k){for(const d of [k,addDays(k,-1)]){if(INVF[d]!==undefined||!S.db)continue;INVF[d]=null;S.db.doc("partesinv/"+d).get().then(x=>{INVF[d]=x.exists?x.data():{};if(S.tab==="par")render()}).catch(()=>{INVF[d]={}})}}
+const deGuardiaG=k=>entries(k).filter(([,t])=>t==="G").map(([p])=>p).sort((a,b)=>rango(a)-rango(b));
+/* lista de pistolas sacada de la fila de números debajo de «! PISTOLA…» del inventario */
+function invArmas(t){const L=String(t||"").split(/\r?\n/);let on=false;const A=[];
+  for(const raw of L){const l=raw.trim();if(/^!\s*PISTOLA/i.test(l)){on=true;continue}if(on&&(/^!|^##/.test(l)))break;if(on){let m;const rx=/(\d{5})\s*\/\s*(\d{2})/g;while((m=rx.exec(l)))A.push(`EA-${m[1]}/${m[2]}`)}}
+  return [...new Set(A)]}
+function invEstado(k){const H=INVF[k]||{},P=INVF[addDays(k,-1)]||{},V=S._invEd&&S._invEd.k===k?S._invEd:null;
+  const sal={},ent={};for(const p of deGuardiaG(k))sal[p]=(V&&V.sal[p]!==undefined)?V.sal[p]:((H.sal||{})[p]??(P.ent||{})[p]??"");
+  for(const p of deGuardiaG(addDays(k,1)))ent[p]=(V&&V.ent[p]!==undefined)?V.ent[p]:((H.ent||{})[p]??"");
+  const jsal=V?V.jsal:(H.jsal||P.jent||{n:lsGet("cv_jefeU")||"",a:lsGet("cv_jefeA")||""}),jent=V?V.jent:(H.jent||{n:"",a:lsGet("cv_jefeA")||""});
+  return {sal,ent,jsal:{n:jsal.n||"",a:jsal.a||""},jent:{n:jent.n||"",a:jent.a||""}}}
+function invSelArma(id,val){const A=S.armas||[];return `<select class="inp invarma" id="${id}" style="max-width:150px;padding:6px 8px">${["",...A,...(val&&!A.includes(val)?[val]:[])].map(a=>`<option value="${esc(a)}" ${a===val?"selected":""}>${a?esc(a):"Nº de arma…"}</option>`).join("")}</select>`}
+function invFirmasCard(k){invFirmCargar(k);const E=invEstado(k),dis=S.obs?"disabled":"";
+  const fila=(lado,p,a,i)=>`<div class="row" style="gap:8px;margin:5px 0">${av(p,22)}<b class="grow" style="font-size:13px">${esc(p)}</b>${invSelArma(`inv_${lado}_${i}`,a)}</div>`;
+  const col=(tit,lado,M)=>`<div style="flex:1;min-width:240px"><div class="small muted" style="margin-bottom:4px">${tit}</div>${Object.keys(M).length?Object.entries(M).map(([p,a],i)=>fila(lado,p,a,i)).join(""):'<div class="small muted">— nadie de guardia en el cuadrante —</div>'}
+    <div class="small muted" style="margin:8px 0 4px">VºBº jefe de la guardia</div><div class="row" style="gap:8px"><input class="inp" id="inv_j${lado}_n" list="invjefes" placeholder="Ej.: SGTO NAVAS" value="${esc((lado==="sal"?E.jsal:E.jent).n)}" style="flex:1;min-width:0;padding:6px 8px" ${dis}>${invSelArma(`inv_j${lado}_a`,(lado==="sal"?E.jsal:E.jent).a)}</div></div>`;
+  const J=[...new Set([...(String(lsGet("cv_jefes")||"").split("|")),E.jsal.n,E.jent.n].filter(Boolean))];
+  return `<div class="card"><div style="display:flex;gap:14px;flex-wrap:wrap">${col("Salientes · entregué","sal",E.sal)}${col("Entrantes · recibí","ent",E.ent)}</div>
+  <datalist id="invjefes">${J.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
+  <div class="small muted" style="margin-top:8px">Firman a mano todos los de guardia; aquí solo se elige el número de arma de cada uno.${(S.armas||[]).length?"":" ⚠️ El administrador aún no tiene cargados los números de las pistolas (se sacan solos al guardar el inventario)."}</div></div>`}
+function invLeerForm(k){const E=invEstado(k),g=id=>($(id)||{}).value;const o={k,sal:{},ent:{},jsal:{n:(g("inv_jsal_n")||"").trim().toUpperCase(),a:g("inv_jsal_a")||""},jent:{n:(g("inv_jent_n")||"").trim().toUpperCase(),a:g("inv_jent_a")||""}};
+  Object.keys(E.sal).forEach((p,i)=>o.sal[p]=g(`inv_sal_${i}`)??E.sal[p]);Object.keys(E.ent).forEach((p,i)=>o.ent[p]=g(`inv_ent_${i}`)??E.ent[p]);return o}
 function vInventario(){invCargar();const k=S.invDia||camDiaActual(),n=faltan(k),sal=jefe(k),ent=jefe(addDays(k,1));
   let h=`<div class="mnav"><h2>📋 Inventario</h2><button class="btn sm" data-a="parte" data-v="">‹ Partes</button></div>`;
   h+=`<div class="row" style="gap:8px;margin:4px 0 10px"><button class="ib" data-a="invdia" data-v="${addDays(k,-1)}">‹</button><div class="grow" style="text-align:center"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${n===0?"Guardia de hoy":n===-1?"Guardia de ayer":n===1?"Guardia de mañana":"Guardia"} · se firma el ${parse(addDays(k,1)).getDate()} de ${MESES[parse(addDays(k,1)).getMonth()].toLowerCase()}</div></div><button class="ib" data-a="invdia" data-v="${addDays(k,1)}">›</button></div>`;
-  h+=`<div class="card"><div class="row" style="gap:10px"><div class="grow"><div class="small muted">Saliente · entregué</div><div class="row" style="gap:6px;margin-top:4px">${sal?av(sal,24)+`<b>${esc(sal)}</b>`:'<span class="muted">—</span>'}</div></div><div class="grow"><div class="small muted">Entrante · recibí</div><div class="row" style="gap:6px;margin-top:4px">${ent?av(ent,24)+`<b>${esc(ent)}</b>`:'<span class="muted">—</span>'}</div></div></div><div class="small muted" style="margin-top:8px">Firma a mano el jefe (el más antiguo) de cada guardia.</div></div>`;
+  h+=invFirmasCard(k);
   if(!S.isOwner){/* 🔒 los demás no ven la lista: solo piden que el robot la genere y la envíe */
     h+=`<div class="card small" style="line-height:1.55">🔒 El inventario es confidencial: no se puede ver ni descargar desde la app. Al pulsar el botón, se genera con los nombres y se envía directamente al correo oficial configurado por el administrador.</div>`;
     if(S.obs)return h;
@@ -2252,27 +2269,31 @@ function vInventario(){invCargar();const k=S.invDia||camDiaActual(),n=faltan(k),
   if(S.isOwner)h+=`<button class="btn" data-a="invedit" style="width:100%;justify-content:center;margin-top:10px">✏️ Editar inventario</button>${INV.fecha?`<div class="small muted" style="text-align:center;margin-top:6px">Última edición: ${esc(INV.por||"")} · ${new Date(INV.fecha).toLocaleDateString("es-ES")}</div>`:""}`;
   return h}
 function sheetInvEdit(){return `<h3 style="text-transform:none">✏️ Inventario cuerpo de guardia</h3><p class="small muted">Una línea por fila, con <b>|</b> entre columnas:<br><code>## ARMAMENTO | CANTIDAD | OBSERVACIONES</code> → cabecera de sección<br><code>! PISTOLA HK USP | 5 |</code> → fila en negrita<br><code>TONFAS | 3 |</code> → fila normal<br>Solo lo ven los de la app; no se guarda en el código público.</p><textarea id="invtxt" style="width:100%;min-height:340px;font:12px/1.45 ui-monospace,monospace;background:var(--s2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px">${esc(INV.texto||"")}</textarea><div class="btns"><button class="btn pri" data-a="invsave">Guardar</button><button class="btn" data-a="close">Cancelar</button></div>`}
+/* pie nuevo: «Guardia de Seguridad del 28 de DICIEMBRE de 2026» · salientes/entrantes «Fdo. SDO X (EA-…)» · VºBº jefe · nota del nº de arma */
+const empInv=e=>{const u=String(e||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return /SARGENTO 1/.test(u)?"SGTO 1º":/SARGENTO/.test(u)?"SGTO":/CABO MAYOR/.test(u)?"CBMY":/CABO 1/.test(u)?"CBO 1º":/CABO/.test(u)?"CBO":/SOLDADO/.test(u)?"SDO":/SUBTENIENTE/.test(u)?"STTE":u};
+function invPie(pg,{R,BB,K},k,f,x0,y){const d=parse(addDays(k,1)),u=(t,x,yy,sz)=>{pg.drawText(t,{x,y:yy,size:sz,font:BB,color:K});pg.drawLine({start:{x,y:yy-1.5},end:{x:x+BB.widthOfTextAtSize(t,sz),y:yy-1.5},thickness:.6,color:K})};
+  const txt=`Guardia de Seguridad del   ${d.getDate()}   de   ${MESES[d.getMonth()].toUpperCase()}   de ${d.getFullYear()}`;y-=16;pg.drawText(txt,{x:297.6-R.widthOfTextAtSize(txt,9.5)/2,y,size:9.5,font:R,color:K});
+  const XL=x0+10,XR=x0+262;y-=20;u("SALIENTES    ENTREGUÉ :",XL,y,8.5);u("ENTRANTES    RECIBÍ :",XR,y,8.5);
+  const arma=a=>`(${a||"EA-____________"})`,lin=p=>`Fdo. ${empInv(emp(p))} ${String(p).toUpperCase()}  `;
+  const S1=Object.entries(f.sal),S2=Object.entries(f.ent),n=Math.max(S1.length,S2.length,1);y-=6;
+  for(let i=0;i<n;i++){y-=19;if(S1[i])pg.drawText(lin(S1[i][0])+arma(S1[i][1]),{x:XL,y,size:8.5,font:R,color:K});if(S2[i])pg.drawText(lin(S2[i][0])+arma(S2[i][1]),{x:XR,y,size:8.5,font:R,color:K})}
+  y-=22;u("VºBº  EL JEFE DE LA GUARDIA",XL,y,8.5);u("VºBº  EL JEFE DE LA GUARDIA",XR,y,8.5);
+  y-=17;pg.drawText(`Fdo.  ${f.jsal.n||"________________"}  ${arma(f.jsal.a)}`,{x:XL,y,size:8.5,font:R,color:K});pg.drawText(`Fdo.  ${f.jent.n||"________________"}  ${arma(f.jent.a)}`,{x:XR,y,size:8.5,font:R,color:K});
+  const nota="* DEBEN DE INDICAR EL NÚMERO DE ARMA QUE USEN PARA EL SERVICIO";y-=30;const w=R.widthOfTextAtSize(nota,8);pg.drawText(nota,{x:297.6-w/2,y,size:8,font:R,color:K});pg.drawLine({start:{x:297.6-w/2,y:y-1.5},end:{x:297.6+w/2,y:y-1.5},thickness:.5,color:K})}
 async function invPDF(k){
   const L=await cargarPDFLib(),{PDFDocument,StandardFonts,rgb}=L,doc=await PDFDocument.create(),pg=doc.addPage([595.28,841.89]);
   const B=await doc.embedFont(StandardFonts.HelveticaBoldOblique),BB=await doc.embedFont(StandardFonts.HelveticaBold),R=await doc.embedFont(StandardFonts.Helvetica),K=rgb(0,0,0),F=await camFirmas();
   const fit=(t,f,sz,w)=>{while(f.widthOfTextAtSize(t,sz)>w&&sz>4.5)sz-=.25;return sz};
   const cen=(t,f,sz,cx,y,w)=>{sz=w?fit(t,f,sz,w):sz;pg.drawText(t,{x:cx-f.widthOfTextAtSize(t,sz)/2,y,size:sz,font:f,color:K})};
   const ti="INVENTARIO CUERPO DE GUARDIA";cen(ti,B,11,297.6,795);pg.drawLine({start:{x:297.6-B.widthOfTextAtSize(ti,11)/2,y:792.5},end:{x:297.6+B.widthOfTextAtSize(ti,11)/2,y:792.5},thickness:.8,color:K});
-  const Fl=invFilas(INV.texto),x0=58,W=480,w1=W*.5,w2=W*.17,w3=W-w1-w2,top=786,pie=165,rh=Math.min(13,(top-pie)/Math.max(1,Fl.length)),fs=Math.min(8,rh*.68);let y=top;
+  const Fl=invFilas(INV.texto),x0=58,W=480,w1=W*.5,w2=W*.17,w3=W-w1-w2,top=786,pie=200,rh=Math.min(13,(top-pie)/Math.max(1,Fl.length)),fs=Math.min(8,rh*.68);let y=top;
   for(const f of Fl){const yb=y-rh,ty=yb+rh*.27;
     if(f.k==="sec"){pg.drawRectangle({x:x0,y:yb,width:W,height:rh,borderColor:K,borderWidth:1.3});cen(f.a,B,fs,x0+w1/2,ty,w1-6);cen(f.b,B,fs,x0+w1+w2/2,ty,w2-4);cen(f.c,B,fs,x0+w1+w2+w3/2,ty,w3-4)}
     else{pg.drawRectangle({x:x0,y:yb,width:W,height:rh,borderColor:K,borderWidth:.5});
       if(f.k==="neg")cen(f.a,BB,fs,x0+w1/2,ty,w1-6);else{const sz=fit(f.a,R,fs,w1-6);pg.drawText(f.a,{x:x0+3,y:ty,size:sz,font:R,color:K})}
       if(f.b)cen(f.b,R,fs,x0+w1+w2/2,ty,w2-4);if(f.c)cen(f.c,R,fs,x0+w1+w2+w3/2,ty,w3-4)}
     pg.drawLine({start:{x:x0+w1,y:y},end:{x:x0+w1,y:yb},thickness:.5,color:K});pg.drawLine({start:{x:x0+w1+w2,y:y},end:{x:x0+w1+w2,y:yb},thickness:.5,color:K});y=yb}
-  const d=parse(addDays(k,1));y-=12;
-  cen(`Guardia de Seguridad del ${d.getDate()} de ${MESES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}   (fecha de la firma)`,R,9,297.6,y);
-  y-=13;pg.drawText("SALIENTES   ENTREGUÉ :",{x:x0+60,y,size:9,font:BB,color:K});pg.drawText("ENTRANTES    RECIBÍ :",{x:x0+330,y,size:9,font:BB,color:K});
-  const firma=async(p,cx)=>{if(!p||!F[p])return;try{const im=await doc.embedPng(F[p].split(",")[1]),sc=Math.min(44/im.height,150/im.width);pg.drawImage(im,{x:cx-im.width*sc/2,y:y-58,width:im.width*sc,height:im.height*sc})}catch(e){}};
-  /* sin firmas: se firma a mano */
-  const nom=p=>p?[emp(p),p].filter(Boolean).join(" "):"";
-  y-=70;cen(nom(jefe(k)),R,9,x0+120,y,200);cen(nom(jefe(addDays(k,1))),R,9,x0+385,y,200);
-  y-=14;cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+120,y);cen("VºBº EL JEFE DE LA GUARDIA",BB,9,x0+385,y);
+  invPie(pg,{R,BB,K},k,invLeerForm(k),x0,y);
   return new Blob([await doc.save()],{type:"application/pdf"})}
 async function invCompartir(k){toast("Preparando el inventario…");let b;try{b=await invPDF(k)}catch(e){toast("No se pudo crear: "+(e.message||e));return}
   const file=new File([b],`Inventario_cuerpo_guardia_${addDays(k,1)}.pdf`,{type:"application/pdf"});
@@ -2340,7 +2361,7 @@ const vCorto=n=>{const w=String(n||"").trim().toUpperCase().split(/\s+/).filter(
 function vehParse(t){const L=[];for(const raw of String(t||"").split(/\r?\n/)){const l=raw.trim();if(!l||l.startsWith("#"))continue;const [e,n,v,m,c]=l.split("|").map(x=>(x||"").trim());if(!m)continue;
   const of=/^OFICIAL$/i.test(e);L.push({emp:of?"":e,nombre:n,veh:v,mat:m.toUpperCase(),corto:of?"":(c||vCorto(n)).toUpperCase(),of,k:vNorm(m)})}return L}
 function vehCargar(){if(VEH.texto!==null||VEH._c)return;VEH._c=1;S.db.doc("vehiculos/lista").get().then(x=>{VEH.texto=x.exists?(x.data().texto||""):"";VEH.list=vehParse(VEH.texto);if(S.tab==="par")render()}).catch(()=>{VEH.texto="";VEH.list=[];if(S.tab==="par")render()})}
-function pvSub(k){if(PVsub[k]||!S.db)return;PVsub[k]=S.db.doc("partesveh/"+k).onSnapshot(x=>{PV[k]=x.exists?(x.data().filas||[]):[];if(S.tab==="par"&&S.parte==="veh"){const q=document.activeElement&&document.activeElement.id==="vbus";if(!q)render()}},()=>{PV[k]=[]})}
+function pvSub(k){if(PVsub[k])return;PVsub[k]=S.db.doc("partesveh/"+k).onSnapshot(x=>{PV[k]=x.exists?(x.data().filas||[]):[];if(S.tab==="par"&&S.parte==="veh"){const q=document.activeElement&&document.activeElement.id==="vbus";if(!q)render()}},()=>{PV[k]=[]})}
 const VH={cargado:false,filas:[]};
 /* ¿está de guardia (o imaginaria) ese día? → no sale en todo el día: salida **** */
 const vehDeGuardia=(k,nom)=>{const n=vNorm(nom);if(n.length<3)return false;try{return entries(k).some(([p])=>{const q=vNorm(p);return q===n||q.endsWith(n)||n.endsWith(q)})}catch(e){return false}};
@@ -2494,7 +2515,7 @@ function wxHtml(ini,fin,titulo){wxCargar();const H=WX.d;if(!H)return "";const T=
 
 /* ---- 🛡️ Modo guardia: todo lo de tu servicio en una pantalla ---- */
 const EP={};
-function epSub(k){if(EP[k]!==undefined||!S.db)return;EP[k]=null;S.db.doc("estadopartes/"+k).onSnapshot(x=>{EP[k]=x.exists?x.data():{};if(S.tab==="mis")render()},()=>{EP[k]={}})}
+function epSub(k){if(EP[k]!==undefined)return;EP[k]=null;S.db.doc("estadopartes/"+k).onSnapshot(x=>{EP[k]=x.exists?x.data():{};if(S.tab==="mis")render()},()=>{EP[k]={}})}
 function partesMarca(k,tipo,modo){const v={};v[tipo]={modo,por:S.yo||"",t:new Date().toISOString()};S.db.doc("estadopartes/"+k).set(v,{merge:true}).catch(()=>{})}
 function vGuardia(){const on=servAhora();if(!on)return "";const k=on.k,t=tipoDe(k,S.yo),G=entries(k).filter(([,x])=>x==="G").map(([p])=>p),I=entries(k).filter(([,x])=>x!=="G"&&SERVICIO(x)).map(([p])=>p),jf=jefe(k);
   epSub(k);pvSub(k);const E=EP[k]||{},F=PV[k]||[],mios=t==="G"?camTurnos(k).filter(x=>x.p===S.yo):[];
@@ -3863,7 +3884,6 @@ document.addEventListener("click",async e=>{
     case "guia":S.guiaI=+v;lsSet("cv_guia2","1");openSheet(sheetGuia());break;
     case "pdfmes":await descargarPDF();break;
     case "actualizar":await actualizarApp();break;
-    case "reparar":await reparar();break;
     case "undo":await deshacer();break;
     case "resalta":S.resalta=S.resalta===v?null:v;render();if(S.resalta&&S.vista==="tabla")setTimeout(()=>{const r=document.querySelector(".pdf tr.rs");if(r)r.scrollIntoView({block:"nearest"})},50);break;
     case "enc":if(bloqueado(v)){openSheet(sheetCerrado(v));break}S.encF="";S.encLim=12;openSheet(sheetEncontrar(v));break;
@@ -3955,7 +3975,7 @@ document.addEventListener("click",async e=>{
     case "invparasave":{if(!S.isOwner)break;const v2=String(($("invpara")||{}).value||"").trim().toLowerCase();if(v2&&!/^[a-z0-9._%+-]+@([a-z0-9-]+\.)*mde\.es$/.test(v2)){toast("Tiene que ser un correo …mde.es");break}
       if(await w(()=>S.db.doc("inventario/config").set({para:v2}),v2?"Destino guardado ✔":"Destino quitado")){INV.para=v2;await S.db.doc("app/ajustes").set({invEnvio:!!v2},{merge:true}).catch(()=>{});S.invEnvio=!!v2;logAdmin(`Destino del inventario: ${v2||"(ninguno)"}`);render()}break}
     case "invedit":if(S.isOwner)openSheet(sheetInvEdit);break;
-    case "invsave":{if(!S.isOwner)break;const t=($("invtxt")||{}).value||"";if(t.length>40000){toast("Demasiado largo");break}const v2={texto:t,por:S.yo||"admin",fecha:new Date().toISOString()};if(await w(()=>S.db.doc("inventario/plantilla").set(v2),"Inventario guardado ✔")){Object.assign(INV,v2);logAdmin("Inventario editado");closeSheet();render()}break}
+    case "invsave":{if(!S.isOwner)break;const t=($("invtxt")||{}).value||"";if(t.length>40000){toast("Demasiado largo");break}const v2={texto:t,por:S.yo||"admin",fecha:new Date().toISOString()};if(await w(()=>S.db.doc("inventario/plantilla").set(v2),"Inventario guardado ✔")){Object.assign(INV,v2);const A=invArmas(t);if(A.length)await S.db.doc("app/config").set({armas:A},{merge:true}).catch(()=>{});logAdmin("Inventario editado");closeSheet();render()}break}
     case "camdel":{const k=S.camDia||camDiaActual(),T=camTurnos(k);if(!camPuede(k))break;T.splice(Number(v),1);camGuardar(k,T,"Turno quitado");break}
     case "camadd":{const k=v,d=$("camd").value,hh=$("camh").value,p=$("camp").value;if(!d||!hh||!p||!camPuede(k)){toast("Rellena horas y persona");break}const T=camTurnos(k);T.push({d,h:hh,p});camGuardar(k,T,"Turno añadido");break}
     case "camreset":if(await w(()=>S.db.doc("camaras/"+v).delete(),"Reparto por antigüedad")){CAM[v]=null;render()}break;
@@ -4077,31 +4097,26 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   S.vista=lsGet("cv_vista2")||"tabla";if(S.vista==="lista")S.vista="tabla";S.irHoy=false;S.cw=Number(lsGet("cv_cw2"))||(innerWidth<600?26:30);
   S.solic={};S.aprob={};S.tel={};S.loaded={c:false,g:false,x:false};
   render();
-  /* si a los 10 s falta algo por llegar, sale el botón «Reparar»; desaparece solo en cuanto llega todo */
-  const vino={};let vence=false;
-  const mirarLento=()=>{const falta=!S.login&&!(["a","p","r"].every(k=>vino[k])&&(!S.yo||["c","g","x"].every(k=>vino[k])));const l=vence&&falta;if(l!==!!S.lento){S.lento=l;render()}};
-  const llego=k=>{vino[k]=true;mirarLento()};
-  setTimeout(()=>{vence=true;mirarLento()},10000);
   const u=await AUTH.ready;
   if(!u){S.login=true;if(AUTH.redirectError)S.loginErr=errAuth(AUTH.redirectError);render();return}
   S.uid=u.uid;S.email=u.email||"";S.isOwner=AUTH.isAdmin;
+  const offOk=cargarOff(u.uid);if(offOk)render();/* abre al momento con lo último guardado; luego se actualiza solo */
   const db=await claude.use("db");
   if(!db){S.login=true;render();return}
-  S.db=db;/* siempre antes de dibujar: el modo guardia ya necesita la base de datos */
-  const offOk=cargarOff(u.uid);if(offOk)render();/* abre al momento con lo último guardado; luego se actualiza solo */
+  S.db=db;
   if(window.PUSH)PUSH.init(db,u.uid).then(()=>render()).catch(()=>{});
   let timer=null;
-  const done=(k,snap)=>{llego(k);S.loaded[k]=true;if(Object.values(S.loaded).every(Boolean)){clearTimeout(timer);S.stale=false}};
+  const done=(k,snap)=>{S.loaded[k]=true;if(Object.values(S.loaded).every(Boolean)){clearTimeout(timer);S.stale=false}};
   const fail=k=>e=>{S.loaded[k]=true;S.stale=true;render()};
   const idf={a:false,p:false,r:false};
-  const idDone=k=>{llego(k);idf[k]=true;if(Object.values(idf).every(Boolean)&&!S.idOk){S.idOk=true}};
+  const idDone=k=>{idf[k]=true;if(Object.values(idf).every(Boolean)&&!S.idOk){S.idOk=true}};
   let started=false,cfgOn=false;
   const setYo=()=>{const a=S.aprob[S.uid];
     /* approved accounts whose name isn't in the team are observers (solo consulta): they can see, not change */
     S.obs=!!(a&&(a.consulta||(S.miembros.length>0&&!S.miembros.includes(a.nombre))));S.consulta=!!(a&&a.consulta);S.yo=a?a.nombre:null;if((a||S.isOwner)&&!cfgOn)subConfig();if(S.yo&&!started)startData();if(started)subOficial()};
   let ofOn=false;
   function subOficial(){if(ofOn||!(S.isOwner||S.obs))return;ofOn=true;db.collection("oficial").onSnapshot(q=>{const o={};q.docs.forEach(x=>{o[x.id]=x.data()||{}});S.oficial=o;if(S.tab==="his")render()},()=>{ofOn=false})}
-  function subConfig(){cfgOn=true;db.doc("app/config").onSnapshot(s=>{const x=s.exists?s.data():{};S.miembros=(x.miembros||[]).filter(v=>typeof v==="string");S.detalle=x.detalle||{};S.horas=x.horas||{G:24,I:0};S.ex=(x.ex||[]).filter(v=>typeof v==="string");done("c",s);setYo();render();refreshSheet()},fail("c"))}
+  function subConfig(){cfgOn=true;db.doc("app/config").onSnapshot(s=>{const x=s.exists?s.data():{};S.miembros=(x.miembros||[]).filter(v=>typeof v==="string");S.detalle=x.detalle||{};S.horas=x.horas||{G:24,I:0};S.ex=(x.ex||[]).filter(v=>typeof v==="string");S.armas=(x.armas||[]).filter(v=>typeof v==="string");done("c",s);setYo();render();refreshSheet()},fail("c"))}
   function startData(){
     started=true;if(!lsGet("cv_guia2"))setTimeout(()=>{if(!lsGet("cv_guia2")&&S.yo&&!S.obs){lsSet("cv_guia2","1");S.guiaI=0;openSheet(sheetGuia())}},1800);timer=setTimeout(()=>{S.stale=true;for(const k in S.loaded)S.loaded[k]=true;render()},12000);
     let firstG=true;
