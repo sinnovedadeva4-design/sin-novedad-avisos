@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-28b",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-28c",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -1413,7 +1413,7 @@ function sheetFdAyuda(){return `<h3 style="text-transform:none">🔏 Cómo firma
   <div class="btns"><button class="btn" data-a="close">Entendido</button></div>`}
 
 /* ---------- render ---------- */
-function render(){renderHdr();renderNav();renderMain()}
+function render(){try{renderHdr();renderNav();renderMain()}catch(e){console.error(e);const m=$("main");if(m&&!S._errMostrado){S._errMostrado=1;m.insertAdjacentHTML("afterbegin",`<div class="card small" style="border-color:#e0b84f">⚠️ Algo ha fallado al dibujar esta pantalla: <code>${esc(String(e&&e.message||e).slice(0,160))}</code>. Haz una captura y mándasela al administrador.</div>`)}}}
 function renderHdr(){
   const n=paraMi().length;
   let h=`<div class="top"><div class="logo">${EMB_SVG}<div><h1>Sin <span>novedad</span></h1><small>EVA 4 · Guardia de seguridad</small></div></div>`;
@@ -4100,9 +4100,10 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
   const u=await AUTH.ready;
   if(!u){S.login=true;if(AUTH.redirectError)S.loginErr=errAuth(AUTH.redirectError);render();return}
   S.uid=u.uid;S.email=u.email||"";S.isOwner=AUTH.isAdmin;
-  const offOk=cargarOff(u.uid);if(offOk)render();/* abre al momento con lo último guardado; luego se actualiza solo */
   const db=await claude.use("db");
   if(!db){S.login=true;render();return}
+  /* abre al momento con lo último guardado (ya con la base de datos lista); si algo falla, se ignora y carga normal */
+  S.db=S.db||db;try{if(cargarOff(u.uid))render()}catch(e){console.warn("cache local",e);try{lsSet("cv_off_"+u.uid,"")}catch(_){}}
   S.db=db;
   if(window.PUSH)PUSH.init(db,u.uid).then(()=>render()).catch(()=>{});
   let timer=null;
