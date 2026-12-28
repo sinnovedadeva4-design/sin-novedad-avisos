@@ -339,13 +339,19 @@ function invFilasR(t) { const L = []; for (const raw of String(t || "").split(/\
   if (l.startsWith("##")) { const [a, b, c] = parte(l.replace(/^##\s*/, "")); L.push({ k: "sec", a: a || "", b: b || "CANTIDAD", c: c || "OBSERVACIONES" }); }
   else if (l.startsWith("!")) { const [a, b, c] = parte(l.replace(/^!\s*/, "")); L.push({ k: "neg", a: a || "", b: b || "", c: c || "" }); }
   else { const [a, b, c] = parte(l); L.push({ k: "it", a: a || "", b: b || "", c: c || "" }); } } return L; }
-async function pdfInventario(dia, texto) {
+async function pdfInventario(dia, texto, firmas) {
   const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
   const cfg = (await db.doc("app/config").get()).data() || {}, miembros = cfg.miembros || [], detalle = cfg.detalle || {};
   const rango = (p) => { const i = miembros.indexOf(p); return i < 0 ? 999 : i; };
   const jefe = async (k) => { const g = await db.doc("guardias/" + k).get(), s = (g.exists && g.data().s) || {};
     const L = Object.entries(s).filter(([, t]) => t === "G").sort((a, b) => (ORD_R[a[1]] ?? 9) - (ORD_R[b[1]] ?? 9) || rango(a[0]) - rango(b[0])); return L.length ? L[0][0] : null; };
+  const deG = async (k) => { const g = await db.doc("guardias/" + k).get(), s = (g.exists && g.data().s) || {}; return Object.entries(s).filter(([, t]) => t === "G").map(([p]) => p).sort((a, b) => rango(a) - rango(b)); };
   const sal = await jefe(dia), ent = await jefe(sumaDia(dia, 1)), F = {};
+  // firmas nuevas: todos los de guardia con su nº de arma + VºBº del jefe de la guardia (si no vienen, se sacan del cuadrante y quedan huecos)
+  const fx = firmas && typeof firmas === "object" ? firmas : {};
+  const S1 = fx.sal && Object.keys(fx.sal).length ? Object.entries(fx.sal) : (await deG(dia)).map((p) => [p, ""]);
+  const S2 = fx.ent && Object.keys(fx.ent).length ? Object.entries(fx.ent) : (await deG(sumaDia(dia, 1))).map((p) => [p, ""]);
+  const jsal = fx.jsal || {}, jent = fx.jent || {};
   (await db.collection("firmas").get()).docs.forEach((d) => { const v = d.data() || {}; if (v.nombre && /^data:image\/png;base64,/.test(v.png || "")) F[v.nombre] = v.png; });
   const doc = await PDFDocument.create(), pg = doc.addPage([595.28, 841.89]);
   const B = await doc.embedFont(StandardFonts.HelveticaBoldOblique), BB = await doc.embedFont(StandardFonts.HelveticaBold), R = await doc.embedFont(StandardFonts.Helvetica), K = rgb(0, 0, 0);
@@ -353,24 +359,37 @@ async function pdfInventario(dia, texto) {
   const fit = (t, f, sz, w) => { while (f.widthOfTextAtSize(t, sz) > w && sz > 4.5) sz -= 0.25; return sz; };
   const cen = (t, f, sz, cx, y, w) => { t = limpia(t); sz = w ? fit(t, f, sz, w) : sz; pg.drawText(t, { x: cx - f.widthOfTextAtSize(t, sz) / 2, y, size: sz, font: f, color: K }); };
   const ti = "INVENTARIO CUERPO DE GUARDIA"; cen(ti, B, 11, 297.6, 795); pg.drawLine({ start: { x: 297.6 - B.widthOfTextAtSize(ti, 11) / 2, y: 792.5 }, end: { x: 297.6 + B.widthOfTextAtSize(ti, 11) / 2, y: 792.5 }, thickness: 0.8, color: K });
-  const Fl = invFilasR(texto), x0 = 58, W = 480, w1 = W * 0.5, w2 = W * 0.17, w3 = W - w1 - w2, top = 786, pie = 165, rh = Math.min(13, (top - pie) / Math.max(1, Fl.length)), fs = Math.min(8, rh * 0.68); let y = top;
+  const Fl = invFilasR(texto), x0 = 58, W = 480, w1 = W * 0.5, w2 = W * 0.17, w3 = W - w1 - w2, top = 786, pie = 200, rh = Math.min(13, (top - pie) / Math.max(1, Fl.length)), fs = Math.min(8, rh * 0.68); let y = top;
   for (const f of Fl) { const yb = y - rh, ty = yb + rh * 0.27;
     if (f.k === "sec") { pg.drawRectangle({ x: x0, y: yb, width: W, height: rh, borderColor: K, borderWidth: 1.3 }); cen(f.a, B, fs, x0 + w1 / 2, ty, w1 - 6); cen(f.b, B, fs, x0 + w1 + w2 / 2, ty, w2 - 4); cen(f.c, B, fs, x0 + w1 + w2 + w3 / 2, ty, w3 - 4); }
     else { pg.drawRectangle({ x: x0, y: yb, width: W, height: rh, borderColor: K, borderWidth: 0.5 });
       if (f.k === "neg") cen(f.a, BB, fs, x0 + w1 / 2, ty, w1 - 6); else { const a = limpia(f.a), sz = fit(a, R, fs, w1 - 6); pg.drawText(a, { x: x0 + 3, y: ty, size: sz, font: R, color: K }); }
       if (f.b) cen(f.b, R, fs, x0 + w1 + w2 / 2, ty, w2 - 4); if (f.c) cen(f.c, R, fs, x0 + w1 + w2 + w3 / 2, ty, w3 - 4); }
     pg.drawLine({ start: { x: x0 + w1, y }, end: { x: x0 + w1, y: yb }, thickness: 0.5, color: K }); pg.drawLine({ start: { x: x0 + w1 + w2, y }, end: { x: x0 + w1 + w2, y: yb }, thickness: 0.5, color: K }); y = yb; }
-  const d = new Date(sumaDia(dia, 1) + "T12:00:00Z"), fecha = `${d.getUTCDate()} de ${MESES_R[d.getUTCMonth()]} de ${d.getUTCFullYear()}`; y -= 12;
-  cen(`Guardia de Seguridad del ${fecha}   (fecha de la firma)`, R, 9, 297.6, y);
-  y -= 13; pg.drawText("SALIENTES   ENTREGUÉ :", { x: x0 + 60, y, size: 9, font: BB, color: K }); pg.drawText("ENTRANTES    RECIBÍ :", { x: x0 + 330, y, size: 9, font: BB, color: K });
-  const firma = async (p, cx) => { if (!p || !F[p]) return; try { const im = await doc.embedPng(F[p].split(",")[1]), sc = Math.min(44 / im.height, 150 / im.width); pg.drawImage(im, { x: cx - (im.width * sc) / 2, y: y - 58, width: im.width * sc, height: im.height * sc }); } catch (e) {} };
-  // sin firmas: se firman a mano al imprimir
-  const nom = (p) => (p ? [(detalle[p] || {}).empleo || "", p].filter(Boolean).join(" ") : "");
-  y -= 70; cen(nom(sal), R, 9, x0 + 120, y, 200); cen(nom(ent), R, 9, x0 + 385, y, 200);
-  y -= 14; cen("VºBº EL JEFE DE LA GUARDIA", BB, 9, x0 + 120, y); cen("VºBº EL JEFE DE LA GUARDIA", BB, 9, x0 + 385, y);
+  const d = new Date(sumaDia(dia, 1) + "T12:00:00Z"), fecha = `${d.getUTCDate()} de ${MESES_R[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+  const u = (t, x, yy, sz) => { t = limpia(t); pg.drawText(t, { x, y: yy, size: sz, font: BB, color: K }); pg.drawLine({ start: { x, y: yy - 1.5 }, end: { x: x + BB.widthOfTextAtSize(t, sz), y: yy - 1.5 }, thickness: 0.6, color: K }); };
+  const tx = (t, x, yy, sz) => pg.drawText(limpia(t), { x, y: yy, size: sz, font: R, color: K });
+  const empA = (e) => { const v = String(e || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return /SARGENTO 1/.test(v) ? "SGTO 1º" : /SARGENTO/.test(v) ? "SGTO" : /CABO MAYOR/.test(v) ? "CBMY" : /CABO 1/.test(v) ? "CBO 1º" : /CABO/.test(v) ? "CBO" : /SOLDADO/.test(v) ? "SDO" : /SUBTENIENTE/.test(v) ? "STTE" : v; };
+  const arma = (a) => `(${a || "EA-____________"})`, lin = (p) => `Fdo. ${empA((detalle[p] || {}).empleo)} ${String(p).toUpperCase()}  `;
+  const ft = `Guardia de Seguridad del   ${d.getUTCDate()}   de   ${MESES_R[d.getUTCMonth()].toUpperCase()}   de ${d.getUTCFullYear()}`;
+  y -= 16; tx(ft, 297.6 - R.widthOfTextAtSize(limpia(ft), 9.5) / 2, y, 9.5);
+  const XL = x0 + 10, XR = x0 + 262; y -= 20; u("SALIENTES    ENTREGUÉ :", XL, y, 8.5); u("ENTRANTES    RECIBÍ :", XR, y, 8.5);
+  const n = Math.max(S1.length, S2.length, 1); y -= 6;
+  for (let i = 0; i < n; i++) { y -= 19; if (S1[i]) tx(lin(S1[i][0]) + arma(S1[i][1]), XL, y, 8.5); if (S2[i]) tx(lin(S2[i][0]) + arma(S2[i][1]), XR, y, 8.5); }
+  y -= 22; u("VºBº  EL JEFE DE LA GUARDIA", XL, y, 8.5); u("VºBº  EL JEFE DE LA GUARDIA", XR, y, 8.5);
+  y -= 17; tx(`Fdo.  ${jsal.n || "________________"}  ${arma(jsal.a)}`, XL, y, 8.5); tx(`Fdo.  ${jent.n || "________________"}  ${arma(jent.a)}`, XR, y, 8.5);
+  const nota = "* DEBEN DE INDICAR EL NÚMERO DE ARMA QUE USEN PARA EL SERVICIO", wn = R.widthOfTextAtSize(nota, 8); y -= 30;
+  tx(nota, 297.6 - wn / 2, y, 8); pg.drawLine({ start: { x: 297.6 - wn / 2, y: y - 1.5 }, end: { x: 297.6 + wn / 2, y: y - 1.5 }, thickness: 0.5, color: K });
   return { buf: Buffer.from(await doc.save()), sal, ent, fecha };
 }
 
+// 📬 marca en la app si el parte se entregó o falló (estadopartes/{dia}.{cam|veh|per|inv})
+async function marcaParte(dia, tipo, ok, err) {
+  const key = { camparte: "cam", vehiculos: "veh", personal: "per", inventario: "inv" }[tipo];
+  if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(String(dia || ""))) return;
+  const v = ok ? { entregado: new Date().toISOString(), error: null } : { error: String(err || "error").slice(0, 140), errorT: new Date().toISOString() };
+  await db.doc("estadopartes/" + dia).set({ [key]: v }, { merge: true }).catch(() => {});
+}
 async function enviarCorreos() {
   const q = await db.collection("correos").get();
   if (q.empty) return;
@@ -397,13 +416,14 @@ async function enviarCorreos() {
         const cfg = (await db.doc("inventario/config").get()).data() || {}, para = String(cfg.para || "").trim();
         if (!/^[a-z0-9._%+-]+@([a-z0-9-]+\.)*mde\.es$/i.test(para)) throw new Error("no hay correo de destino (…mde.es) configurado");
         const pl = (await db.doc("inventario/plantilla").get()).data() || {}; if (!pl.texto) throw new Error("el inventario está vacío");
-        const r = await pdfInventario(dia, pl.texto), nombre = `Inventario_cuerpo_guardia_${sumaDia(dia, 1)}.pdf`, asunto = `Inventario Cuerpo de Guardia · ${r.fecha}`;
+        const r = await pdfInventario(dia, pl.texto, x.firmas), nombre = `Inventario_cuerpo_guardia_${sumaDia(dia, 1)}.pdf`, asunto = `Inventario Cuerpo de Guardia · ${r.fecha}`;
         await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: para, subject: asunto,
           text: `A la orden.\n\nSe adjunta el Inventario del Cuerpo de Guardia correspondiente a la Guardia de Seguridad del ${r.fecha}.\n\nSaliente: ${r.sal || "-"} · Entrante: ${r.ent || "-"}.`,
           attachments: [{ filename: nombre, content: r.buf, contentType: "application/pdf" }] });
         await db.doc("enviados/inv_" + dia + "_" + Date.now()).set({ fecha: new Date().toISOString(), asunto, para, participantes: [r.sal, r.ent].filter(Boolean), dias: [dia], adjuntos: [nombre], tipo: "inventario", pidio: x.nombre || "" }).catch(() => 0);
         console.log("✔ Inventario enviado a", para, "(" + dia + ")");
-      } catch (e) { console.error("Inventario:", e.message || e); }
+        await marcaParte(dia, "inventario", true);
+      } catch (e) { console.error("Inventario:", e.message || e); await marcaParte(x.dia, "inventario", false, e.message || e); }
       await d.ref.delete(); continue;
     }
     if (x.tipo === "vehiculos" || x.tipo === "camparte" || x.tipo === "personal") { // 🚗/🎥 parte (PDF hecho en la app) al correo oficial que fija el administrador
@@ -416,7 +436,8 @@ async function enviarCorreos() {
         await tx.sendMail({ from: `"Sin Novedad · EVA 4" <${user}>`, to: para, subject: `${T[0]} · ${dd}/${mm}/${yy}`,
           text: `A la orden.\n\nSe adjunta ${T[1]} del ${dd}/${mm}/${yy}.`, attachments: A.adj });
         console.log("✔", T[0], "enviado a", para, "(" + dia + ")");
-      } catch (e) { console.error("Parte de vehículos:", e.message || e); }
+        await marcaParte(dia, x.tipo, true);
+      } catch (e) { console.error("Parte de vehículos:", e.message || e); await marcaParte(x.dia, x.tipo, false, e.message || e); }
       if (!A) A = await adjuntosDe(d, x).catch(() => null);
       if (A) await A.borrar();
       await d.ref.delete(); continue;
@@ -536,7 +557,7 @@ async function avisosGracias() {
   if (q.size) console.log("✔ Gracias avisadas:", q.size);
 }
 
-const VERSION_ROBOT = "21-dic-a";
+const VERSION_ROBOT = "28-dic-b";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
