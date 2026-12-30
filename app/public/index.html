@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-30d",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-30e",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2159,10 +2159,25 @@ function vCamaras(){
     if(c)h+=`<button class="btn sm" data-a="camreset" data-v="${k}" style="margin:4px 0 0">↺ Volver al reparto por antigüedad</button>`}
   h+=`<div class="sec">🖨️ Hoja para entregar</div><div class="card"><div class="small muted" style="margin-bottom:10px">Sale como la de siempre, con el horario y los nombres. Se firma a mano.</div>
     <button class="btn pri" data-a="campdf" data-v="${k}" style="width:100%;justify-content:center">📄 Ver / compartir / imprimir la hoja (PDF)</button>
-    ${S.obs?"":`<button class="btn" data-a="camenviar" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px" ${S.invEnvio?"":"disabled"}>📧 Enviar al correo de la guardia</button>${envioBadge(k,"cam")}${S.invEnvio?"":`<div class="small muted" style="text-align:center;margin-top:4px">Se activará cuando el administrador configure el correo de los partes.</div>`}`}
+    ${S.obs?"":`<button class="btn" data-a="camenviar" data-v="${k}" style="width:100%;justify-content:center;margin-top:8px" ${S.invEnvio?"":"disabled"}>📧 Enviar al correo de la guardia</button>${envioBadge(k,"cam")}<button class="btn" data-a="cammulti" style="width:100%;justify-content:center;margin-top:8px" ${S.invEnvio?"":"disabled"}>📦 Enviar varios días (últimos 7)</button>${S.invEnvio?"":`<div class="small muted" style="text-align:center;margin-top:4px">Se activará cuando el administrador configure el correo de los partes.</div>`}`}
     <button class="btn sm" data-a="camayuda" style="width:100%;justify-content:center;margin-top:8px">❓ ¿Cómo la paso al ordenador de la guardia?</button></div>`;
   return h}
 async function camFirmas(){if(_camF&&Date.now()-_camFT<6e4)return _camF;const f={};try{const q=await S.db.collection("firmas").get();q.docs.forEach(d=>{const v=d.data()||{};if(v.nombre&&/^data:image\/png;base64,/.test(v.png||""))f[v.nombre]=v.png})}catch(e){}_camF=f;_camFT=Date.now();return f}
+/* ---- 📦 Enviar el horario de cámaras de varios días de golpe (últimos 7) ---- */
+async function camCargarYa(k){if(CAM[k]!==undefined&&CAM[k]!==null)return;try{const x=await S.db.doc("camaras/"+k).get();CAM[k]=x.exists?x.data():null}catch(e){CAM[k]=null}}
+function camMultiDias(){const k0=camDiaActual();return Array.from({length:7},(_,i)=>addDays(k0,-i))}
+function sheetCamMulti(){return ()=>{const D=camMultiDias();if(!S._cm)S._cm={sel:{}};D.forEach(epSub);
+  const fila=k=>{const g=entries(k).filter(([,t])=>t==="G").length,x=envioEstado((EP[k]||{}).cam),dis=!g;
+    return `<label class="opt" style="gap:10px;${dis?"opacity:.45":""}"><input type="checkbox" class="cmchk" data-k="${k}" ${S._cm.sel[k]&&!dis?"checked":""} ${dis?"disabled":""} onchange="window.__cmSel&&window.__cmSel(this)"><div class="grow"><b style="text-transform:capitalize">${largo(k)}</b><div class="small muted">${dis?"Sin guardia en el cuadrante":(x?`${x.ic} ${esc(x.txt)}`:"Aún no enviado")}${CAM[k]?" · reparto modificado":""}</div></div></label>`};
+  const n=D.filter(k=>S._cm.sel[k]).length;
+  return `<h3 style="text-transform:none">📦 Enviar varios días</h3><p class="small muted">Elige los días y te llega una hoja de cámaras por cada uno al correo de los partes, lista para guardar en el ordenador.</p>
+  <div class="btns" style="margin:6px 0"><button class="btn sm" data-a="cmtodos">Marcar todos</button><button class="btn sm" data-a="cmnada">Ninguno</button></div>
+  ${D.map(fila).join("")}
+  <div class="btns"><button class="btn pri" data-a="cmenviar" ${n?"":"disabled"}>📧 Enviar ${n} día${n===1?"":"s"}</button><button class="btn" data-a="close">Cancelar</button></div>`}}
+window.__cmSel=el=>{if(!S._cm)S._cm={sel:{}};S._cm.sel[el.dataset.k]=el.checked;refreshSheet()};
+async function camEnviarDia(k){await camCargarYa(k);const b=await camPDF(k),id=`camp_${k}_${S.uid}`;
+  await S.db.doc(`correos/${id}/adj/0`).set({nombre:camNombre(k),data:(await blobDataURL(b)).split(",")[1]});
+  await S.db.doc("correos/"+id).set({tipo:"camparte",uid:S.uid,dia:k,nombre:S.yo||"",creado:new Date().toISOString()});partesMarca(k,"cam","enviado")}
 async function camPDF(k){
   const L=await cargarPDFLib(),{PDFDocument,StandardFonts,rgb}=L,doc=await PDFDocument.create(),pg=doc.addPage([595.28,841.89]);
   const B=await doc.embedFont(StandardFonts.HelveticaBold),R=await doc.embedFont(StandardFonts.Helvetica),K=rgb(0,0,0),F=await camFirmas(),img={};
@@ -4054,6 +4069,12 @@ document.addEventListener("click",async e=>{
     case "camenviar":{if(!S.invEnvio||S.obs)break;toast("Preparando la hoja…");try{const b=await camPDF(v),id=`camp_${v}_${S.uid}`;await S.db.doc(`correos/${id}/adj/0`).set({nombre:camNombre(v),data:(await blobDataURL(b)).split(",")[1]});
       await S.db.doc("correos/"+id).set({tipo:"camparte",uid:S.uid,dia:v,nombre:S.yo||"",creado:new Date().toISOString()});partesMarca(v,"cam","enviado");toast("📧 Hoja de cámaras en camino · llega en unos minutos")}catch(e){toast("No se pudo enviar: "+(e.message||e))}break}
     case "camayuda":openSheet(sheetCamAyuda);break;
+    case "cammulti":if(!S.invEnvio||S.obs)break;S._cm={sel:{[camDiaActual()]:true}};openSheet(sheetCamMulti());break;
+    case "cmtodos":camMultiDias().forEach(k=>{if(entries(k).some(([,t])=>t==="G"))S._cm.sel[k]=true});refreshSheet();break;
+    case "cmnada":S._cm.sel={};refreshSheet();break;
+    case "cmenviar":{const D=camMultiDias().filter(k=>S._cm&&S._cm.sel[k]);if(!D.length)break;closeSheet();let ok=0,err=0;
+      for(const k of D){toast(`Preparando ${ok+err+1}/${D.length}: ${medio(k)}…`);try{await camEnviarDia(k);ok++}catch(e){err++}}
+      toast(err?`📧 ${ok} enviados · ${err} con error`:`📧 ${ok} hoja${ok===1?"":"s"} de cámaras en camino · llegan en unos minutos`);S._cm=null;render();break}
     case "camhoy":S.tab="par";S.parte="cam";S.camDia=v||null;closeSheet();render();scrollTo(0,0);break;
     case "savemil":{const ok=await guardarCorreoMil(($("cmil")||{}).value);if(ok){closeSheet();if(v)camCorreo(v);else render()}break}
     case "delmil":if(await w(()=>S.db.doc("correomil/"+S.uid).delete(),"Correo quitado")){S.correoMil=null;render()}break;
