@@ -361,7 +361,7 @@ async function pdfInventario(dia, texto, firmas) {
   const ti = "INVENTARIO CUERPO DE GUARDIA"; cen(ti, B, 11, 297.6, 795); pg.drawLine({ start: { x: 297.6 - B.widthOfTextAtSize(ti, 11) / 2, y: 792.5 }, end: { x: 297.6 + B.widthOfTextAtSize(ti, 11) / 2, y: 792.5 }, thickness: 0.8, color: K });
   const Fl = invFilasR(texto), x0 = 58, W = 480, w1 = W * 0.5, w2 = W * 0.17, w3 = W - w1 - w2, top = 786, pie = 200, rh = Math.min(13, (top - pie) / Math.max(1, Fl.length)), fs = Math.min(8, rh * 0.68); let y = top;
   for (const f of Fl) { const yb = y - rh, ty = yb + rh * 0.27;
-    if (f.k === "sec") { pg.drawRectangle({ x: x0, y: yb, width: W, height: rh, borderColor: K, borderWidth: 1.3 }); cen(f.a, B, fs, x0 + w1 / 2, ty, w1 - 6); cen(f.b, B, fs, x0 + w1 + w2 / 2, ty, w2 - 4); cen(f.c, B, fs, x0 + w1 + w2 + w3 / 2, ty, w3 - 4); }
+    if (f.k === "sec") { pg.drawRectangle({ x: x0, y: yb, width: W, height: rh, color: rgb(0.65, 0.65, 0.65), borderColor: K, borderWidth: 1.3 }); cen(f.a, B, fs, x0 + w1 / 2, ty, w1 - 6); cen(f.b, B, fs, x0 + w1 + w2 / 2, ty, w2 - 4); cen(f.c, B, fs, x0 + w1 + w2 + w3 / 2, ty, w3 - 4); }
     else { pg.drawRectangle({ x: x0, y: yb, width: W, height: rh, borderColor: K, borderWidth: 0.5 });
       if (f.k === "neg") cen(f.a, BB, fs, x0 + w1 / 2, ty, w1 - 6); else { const a = limpia(f.a), sz = fit(a, R, fs, w1 - 6); pg.drawText(a, { x: x0 + 3, y: ty, size: sz, font: R, color: K }); }
       if (f.b) cen(f.b, R, fs, x0 + w1 + w2 / 2, ty, w2 - 4); if (f.c) cen(f.c, R, fs, x0 + w1 + w2 + w3 / 2, ty, w3 - 4); }
@@ -557,7 +557,7 @@ async function avisosGracias() {
   if (q.size) console.log("✔ Gracias avisadas:", q.size);
 }
 
-const VERSION_ROBOT = "28-dic-b";
+const VERSION_ROBOT = "30-dic-a";
 async function main() {
   console.log(`enviar.js · versión ${VERSION_ROBOT} (estado del sistema + bolsa de cambios + resumen semanal + correos con Anexo A)`);
   if (prueba) {
