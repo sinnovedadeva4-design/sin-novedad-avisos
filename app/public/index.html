@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-30b",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-30c",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -3187,10 +3187,19 @@ document.addEventListener("submit",async e=>{if(e.target&&e.target.id==="lform")
   try{if(S.lmodo==="reset"){await AUTH.recuperar(m);S.loginOk="Te hemos enviado un correo para cambiar la contraseña.";S.lmodo="entrar"}
       else if(S.lmodo==="crear"){await AUTH.crear(m,$("lpass").value,($("lname").value||"").trim())}
       else await AUTH.entrar(m,$("lpass").value)}catch(er){S.loginErr=errAuth(er)}render()}});
+/* tarjeta aparte para los jefes de la guardia (no se mezcla con nuestro cuadrante) */
+function jefesCard(){subJefes();const ks=Object.keys(JG).filter(k=>JG[k]).sort(),ms=[...new Set(ks.map(k=>k.slice(0,7)))].filter(m=>m>=hoy().slice(0,7)),hj=jefeG(hoy());
+  return `<div class="card" style="margin-top:12px"><b>⭐ Jefes de la guardia</b><p class="small muted">Solo se guarda el nombre del jefe de cada día; los compañeros no ven su cuadrante. Sube el archivo <b>jefes-….json</b> que te prepara Claude.</p>
+  <div class="small" style="margin:6px 0 10px">${ms.length?`Cargados: ${ms.map(m=>{const [y,mm]=m.split("-");return `<b style="text-transform:capitalize">${MESES[+mm-1]} ${y}</b>`}).join(", ")}${hj?` · hoy: <b>${esc(hj)}</b>`:""}`:`<span class="muted">Aún no hay jefes cargados para este mes ni los siguientes.</span>`}</div>
+  <label class="btn pri full" style="cursor:pointer">Cargar jefes de la guardia<input type="file" id="impjefes" accept="application/json,.json" style="display:none"></label></div>`}
+document.addEventListener("change",async e=>{if(e.target&&e.target.id==="impjefes"&&e.target.files&&e.target.files[0]){const f=e.target.files[0];e.target.value="";let d;try{d=JSON.parse(await f.text())}catch(_){toast("Archivo no válido");return}
+  if(!d||d.formato!=="sin-novedad-jefes-v1"){toast("Este archivo no es de jefes de la guardia (el cuadrante va en «📦 Cargar archivo de cuadrante»)");return}if(S.isOwner)importarJefes(d)}});
 async function importarJefes(d){const J=d.jefes||{},ks=Object.keys(J).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).sort();if(!ks.length){toast("El archivo no trae jefes de la guardia");return}
   if(!confirm(`Cargar el jefe de la guardia de ${ks.length} días (${largo(ks[0])} → ${largo(ks[ks.length-1])})?\n\nLos compañeros solo verán el nombre del jefe de cada día, nunca su cuadrante.`))return;
-  try{for(let i=0;i<ks.length;i+=400){const b=S.db.batch();ks.slice(i,i+400).forEach(k=>{const n=String(J[k]||"").trim().toUpperCase().slice(0,40);if(n)b.set(S.db.doc("jefes/"+k),{n});else b.delete(S.db.doc("jefes/"+k))});await b.commit()}
-    ks.forEach(k=>JG[k]=String(J[k]||"").toUpperCase());logAdmin(`Jefes de la guardia cargados: ${ks[0]} → ${ks[ks.length-1]}`);toast(`⭐ Jefes de la guardia cargados (${ks.length} días) ✔`);render()}catch(e){toast("No se pudo guardar: "+((e&&e.message)||e))}}
+  try{for(let i=0;i<ks.length;i+=20){await Promise.all(ks.slice(i,i+20).map(k=>{const n=String(J[k]||"").trim().toUpperCase().slice(0,40);return n?S.db.doc("jefes/"+k).set({n}):S.db.doc("jefes/"+k).delete()}))}
+  }catch(e){toast("No se pudo guardar: "+((e&&e.message)||e));return}
+  ks.forEach(k=>JG[k]=String(J[k]||"").toUpperCase());toast(`⭐ Jefes de la guardia cargados (${ks.length} días) ✔`);render();
+  try{await logAdmin(`Jefes de la guardia cargados: ${ks[0]} → ${ks[ks.length-1]}`)}catch(_){}}
 async function importarJSON(file){
   let d;try{d=JSON.parse(await file.text())}catch(_){toast("Archivo no válido");return}
   if(d&&d.formato==="sin-novedad-jefes-v1"){if(S.isOwner)await importarJefes(d);return}
@@ -3382,7 +3391,7 @@ function vRegistro(){
   <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${lsGet("cv_soy")?`<div class="small" style="color:var(--mine)">📨 Vienes con la invitación del administrador: revisa tus datos y envía.</div>`:""}<input class="inp" id="snombre" placeholder="Nombre y apellidos" maxlength="60" value="${esc(lsGet("cv_soyn")||AUTH.user&&AUTH.user.displayName||"")}"><select class="inp" id="sempleo">${["Soldado","Cabo","Cabo 1º","Cabo RV","Cabo Mayor","Sargento","Otro"].map(o=>`<option ${invEmp(lsGet("cv_soye"))===o?"selected":""}>${o}</option>`).join("")}</select><button class="btn pri full" data-a="solicitar">Enviar solicitud</button></div></div>`+salirBtn();
 }
 function vImportarDatos(){
-  return `<div class="card" style="margin-top:12px"><b>📦 Cargar archivo de cuadrante (.json)</b><p class="small muted">Para los archivos que te prepara Claude, como <b>noviembre-2026.json</b> (cuando el PDF es una foto y no se puede leer aquí).</p><label class="btn pri full" style="cursor:pointer">Elegir archivo<input type="file" id="impjson" accept="application/json,.json" style="display:none"></label></div>`;
+  return `<div class="card" style="margin-top:12px"><b>📦 Cargar archivo de cuadrante (.json)</b><p class="small muted">Para los archivos que te prepara Claude, como <b>noviembre-2026.json</b> (cuando el PDF es una foto y no se puede leer aquí).</p><label class="btn pri full" style="cursor:pointer">Elegir archivo<input type="file" id="impjson" accept="application/json,.json" style="display:none"></label></div>${jefesCard()}`;
 }
 /* Ajustes por grupos plegables (se recuerda cuáles abriste) */
 function grupo(id,ic,t,sub,html){const ab=!!(S.grp||{})[id];
