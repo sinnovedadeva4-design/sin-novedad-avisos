@@ -711,7 +711,7 @@ async function notificarResp(){
 }
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
-const VERSION="2026-12-30f",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
+const VERSION="2026-12-30g",VERSION_TXT=(()=>{const [,m,d]=VERSION.slice(0,10).split("-");return `${+d} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+m-1]} · ${VERSION.slice(10)}`})();/* se calcula sola desde VERSION */
 async function comprobarVersion(){try{const r=await fetch("index.html?nv="+Date.now(),{cache:"no-store"});if(!r.ok)return;const m=(await r.text()).match(/const VERSION="([^"]+)"/);
   if(m&&m[1]!==VERSION&&S.nuevaVersion!==m[1]){S.nuevaVersion=m[1];
     /* actualización silenciosa: sin avisos. Si se acaba de abrir la app, se recarga ya; si no, al salir de ella */
@@ -2129,7 +2129,10 @@ function camDefault(k){const g=entries(k).filter(([,t])=>t==="G").map(([p])=>p);
   if(g.length>3){/* 4 o más: los que sobran se reparten las tardes */const ex=g.slice(3);L.splice(3,2,...ex.map((p,i)=>{const t0=17*60+Math.round(i*300/ex.length/15)*15,t1=i===ex.length-1?22*60:17*60+Math.round((i+1)*300/ex.length/15)*15,f=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");return {d:f(t0),h:f(t1),p}}))}
   return L}
 const camHoras=T=>{const o={};for(const t of T){const m=(camMin(t.h)-camMin(t.d)+1440)%1440||1440;o[t.p]=(o[t.p]||0)+m}return o};
-const camTurnos=k=>{const c=CAM[k];return ((c&&c.turnos)||camDefault(k)).slice().sort((a,b)=>camOrd(a.d)-camOrd(b.d))};
+const camTurnos=k=>{const c=CAM[k],def=camDefault(k),g=camGente(k);let T=c&&Array.isArray(c.turnos)&&c.turnos.length?c.turnos:def;
+  /* turno guardado sin responsable (o con alguien que ya no está de guardia ese día) → el del reparto por antigüedad */
+  if(T!==def&&g.length)T=T.map((t,i)=>t.p&&g.includes(t.p)?t:{...t,p:((def.find(d=>d.d===t.d)||def[Math.min(i,def.length-1)]||{}).p)||t.p||""});
+  return T.slice().sort((a,b)=>camOrd(a.d)-camOrd(b.d))};
 const camPuede=k=>!S.obs&&(S.isOwner||camGente(k).includes(S.yo));
 function camCargar(k){if(k in CAM)return;CAM[k]=null;S.db.doc("camaras/"+k).get().then(x=>{CAM[k]=x.exists?x.data():null;if(S.tab==="par")render()}).catch(()=>{})}
 function camDiaActual(){const now=new Date(),k=hoy(),[hh,mm]=String(S.relevo||"08:00").split(":").map(Number);return now.getHours()*60+now.getMinutes()<(hh*60+mm)?addDays(k,-1):k}
