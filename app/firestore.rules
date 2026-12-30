@@ -220,6 +220,8 @@ service cloud.firestore {
       allow read: if verPartes();
       allow write: if compa() && request.resource.data.filas is list && request.resource.data.filas.size() <= 300;
     }
+    // ⭐ Jefe de la guardia de cada día: solo el nombre (nunca su cuadrante). Lo ven los de dentro; lo escribe el admin
+    match /jefes/{k} { allow read: if dentro(); allow write: if isAdmin(); }
     // 📋 Firmas del inventario por guardia (quién firma y con qué nº de arma; el jefe de la guardia)
     match /partesinv/{k} { allow read: if verPartes(); allow write: if compa(); }
     match /inventario/{id} {
